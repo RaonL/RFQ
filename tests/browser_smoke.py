@@ -226,7 +226,12 @@ with sync_playwright() as p:
    assert '할인율' not in sheet and '마진' not in sheet and '6066000' in sheet
   with app.expect_download() as download:app.click('#save')
   saved=Path(download.value.path()).read_bytes()
-  app.on('dialog',lambda dialog:dialog.accept())
+  dialogs=[]
+  def handle_prompt(dialog):
+   dialogs.append((dialog.type,dialog.message))
+   print('Import dialog',dialog.type,dialog.message,flush=True)
+   dialog.accept()
+  app.on('dialog',handle_prompt)
   app.fill('#margin','97')
   assert app.is_disabled('#customer')
   app.set_input_files('#file',{'name':'test.json','mimeType':'application/json','buffer':saved})
@@ -239,7 +244,8 @@ with sync_playwright() as p:
    cells=''.join(f'<c r="{k}" t="inlineStr"><is><t>{v}</t></is></c>' if isinstance(v,str) else f'<c r="{k}"><v>{v}</v></c>' for k,v in fields.items())
    book.writestr('xl/worksheets/sheet1.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row>'+cells+'</row></sheetData></worksheet>')
   app.set_input_files('#file',{'name':'test.xlsx','mimeType':'application/octet-stream','buffer':buf.getvalue()})
-  app.wait_for_function("document.querySelector('#name').value==='r9999 Base'")
+  app.wait_for_function("!document.querySelector('#load').disabled")
+  assert app.input_value('#name')=='r9999 Base',(app.input_value('#name'),dialogs,errors)
   assert app.inner_text('#heroPrice')=='1,300,000원'
   assert not errors,errors
   checks.append('empty quote, model hand-off, HA, support, comparison, email, print, customer workbook, JSON restore, local XLSX import')
