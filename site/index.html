@@ -1,43 +1,46 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com https://cdn.jsdelivr.net; connect-src 'self' https://cdn.sheetjs.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'none'">
-<meta name="referrer" content="no-referrer"><title>F5 RFQ · 요구 수치 비교</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com https://cdn.jsdelivr.net; connect-src 'self' https://cdn.sheetjs.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><title>F5 RFQ | rSeries 장비 선정</title>
+<meta name="description" content="RFQ 요구 성능과 인터페이스를 F5 rSeries 모델별로 대조하고 충족 여부와 확인할 조건을 살펴보세요.">
 <link rel="stylesheet" href="./styles.css"><script type="module" src="./app.mjs"></script></head>
 <body>
 <a class="skip-link" href="#requirements">요구사항 입력으로 이동</a>
 <header class="site-header">
- <a class="brand" href="#top" aria-label="F5 RFQ 처음으로">F5 / RFQ<span class="brand-sub">ENGINEERING TOOLS</span></a>
- <nav aria-label="주요 메뉴"><a href="#input-panel" aria-current="page">요구 수치 비교</a><a href="#reference-panel">장비 사양</a><a href="#criteria">판정 기준</a></nav>
- <span class="local">브라우저 내 처리</span>
+ <a class="brand" href="#top" aria-label="F5 RFQ 처음으로"><b>F5</b> RFQ<span class="brand-sub">rSeries</span></a>
+ <nav aria-label="주요 메뉴"><a href="#input-panel">장비 선정</a><a href="#reference-panel">장비 사양</a><a href="#criteria">판정 기준</a></nav>
+ <span class="local">브라우저에서 처리</span>
 </header>
 <main id="top">
  <section class="intro" aria-labelledby="page-title">
-  <h1 id="page-title">RFQ 요구 수치 비교</h1>
-  <p class="intro-description">요구 수치를 추출한 뒤, F5 장비의 등록 사양과 항목별로 비교합니다.</p>
+  <h1 id="page-title">F5 rSeries 장비 선정</h1>
+  <p class="intro-description">요구사항을 붙여넣고 추출한 값을 확인하면, 조건에 맞는 모델과 선정 근거를 보여줍니다.</p>
   <p id="catalogue-status" role="status">장비 데이터를 불러오는 중…</p>
  </section>
  <section class="panel input-panel" id="input-panel" aria-labelledby="input-title">
-  <div class="section-head"><div class="section-title"><span class="step">01</span><h2 id="input-title">요구사항 입력</h2></div><button id="example" class="subtle" type="button">예시 넣기</button></div>
+  <div class="section-head"><div class="section-title"><span class="step">01</span><h2 id="input-title">요구사항 입력</h2></div><div class="examples"><label for="preset">문의 예시</label><select id="preset">
+    <option value="standard">기본 ADC</option><option value="multi">외부망 · 내부망</option>
+    <option value="tls">TLS 성능</option><option value="conflict">포트 제약</option></select>
+    <button id="example" class="subtle" type="button">예시 넣기</button></div></div>
   <div class="input-layout"><div class="input-main">
-   <label for="requirements">요구규격 원문</label>
+   <div class="text-actions"><label for="requirements">요구규격 원문</label><button id="clear" class="subtle" type="button">입력 지우기</button></div>
    <textarea id="requirements" rows="6" aria-describedby="input-help" maxlength="250000" spellcheck="false" placeholder="예시&#10;L4 Throughput 20Gbps 이상&#10;SSL TPS (RSA 2048bit) 7000 이상&#10;Memory 32GB 이상"></textarea>
-   <p class="hint" id="input-help">장비가 여러 대라면 원문에서 [장비명]으로 구분하세요.</p>
+   <p class="hint" id="input-help">그룹별로 첫 줄에 [외부망], [내부망]처럼 이름을 입력하세요. 고객명과 연락처는 미리 지워 주세요.</p>
    <div class="input-bottom"><label class="check"><input id="include-excluded" type="checkbox"> r12900-DS도 비교 후보에 포함</label><button id="parse" type="button" disabled>요구 수치 추출</button></div>
   </div><aside class="file-panel" aria-label="파일 입력 옵션">
-   <h3>파일에서 가져오기</h3>
+   <h3>파일에서 가져오기</h3><p class="hint">파일은 브라우저에서 읽습니다. PDF와 엑셀은 외부 라이브러리를 불러옵니다.</p>
    <label class="file-label" for="file">파일 선택<input id="file" type="file" accept=".txt,.csv,.xlsx,.xlsm,.pdf"></label>
    <label class="encoding-label" for="encoding">TXT / CSV 인코딩</label><select id="encoding"><option value="utf-8">UTF-8</option><option value="euc-kr">CP949 / EUC-KR</option></select>
-   <p class="hint">TXT · CSV · XLSX · XLSM · PDF<br>최대 16MB / 스캔 PDF 제외</p>
+   <p class="hint">TXT · CSV · XLSX · XLSM · PDF<br>최대 16MB · 스캔 PDF 제외<br>파일은 입력란 끝에 추가됩니다.</p>
   </aside></div><div id="messages" class="messages" role="status" aria-live="polite"></div>
  </section>
  <section id="draft" class="panel" hidden aria-labelledby="draft-title">
   <div class="section-head"><div class="section-title"><span class="step">02</span><h2 id="draft-title" tabindex="-1">추출 수치 확인</h2></div><span id="draft-count" class="count-label"></span></div>
-  <p class="section-description">원문 옆에서 해석 항목과 요구값을 수정할 수 있습니다.</p><div id="draft-groups"></div>
+  <p class="section-description">원문과 값·단위를 대조하세요. 단위가 달라진 경우 요구값도 직접 수정하세요.</p><div id="draft-groups"></div>
   <div class="review-actions"><span id="question-count" role="status"></span><button id="compare" type="button" disabled>등록 장비와 비교</button></div>
  </section>
- <section id="results" hidden aria-labelledby="results-title"><div class="section-head"><div class="section-title"><span class="step">03</span><h2 id="results-title" tabindex="-1">수치 비교 결과</h2></div><button id="export" class="subtle" type="button">JSON 저장</button></div><div id="result-groups"></div></section>
+ <section id="results" hidden aria-labelledby="results-title"><div class="section-head"><div class="section-title"><span class="step">03</span><h2 id="results-title" tabindex="-1">수치 비교 결과</h2></div><button id="export" class="subtle" type="button">검토 결과 저장 (JSON)</button></div><div id="result-groups"></div></section>
  <section class="reference-section" aria-label="참고 자료">
   <div class="reference-intro"><h2>참고 자료</h2></div>
   <div class="reference-details">
@@ -46,11 +49,13 @@
     <p>수치상 후보는 요구값과 등록값을 비교한 결과입니다. 기능·라이선스·시험조건 검증을 포함한 최종 적합 판정은 아닙니다.</p>
     <p>GSLB 요구 RPS는 표에 등록된 DNS Express 최대 Query RPS와 비교해 충족하는 장비부터 표시합니다. 실제 GSLB 부하분산 성능은 별도 시험 대상입니다. DNS·ECDSA의 시험 기준이 미지정이면 수치만 우선 비교합니다.</p>
     <p>포트 수는 물리 자원 중복을 검사합니다. 여러 속도 모드를 요구한 경우 최고 속도의 포트 수를 먼저 비교하며, 나머지 속도와 매체 호환성은 별도 검토 대상입니다.</p>
-    <p>기존 등록 사양을 재사용하므로 최신 공식 사양·라이선스·시험조건은 별도로 확인해야 합니다. AI API는 사용하지 않습니다. PDF·Excel을 읽을 때는 CDN에서 외부 라이브러리를 불러옵니다.</p><p id="source-status" class="hint"></p>
+    <p>F5 데이터시트의 성능은 LTM 단독 기준입니다. WAF·SSL 등 여러 기능을 동시에 쓰면 실제 성능이 달라질 수 있습니다. 이중화 수량으로 단일 장비 성능을 나누지 않습니다. SSD는 디스크 한 개의 명목 용량으로 비교합니다.</p>
+    <p>r2000·r4000은 4×25G 모드에서 RJ45 포트가 비활성화됩니다. 25G와 RJ45를 동시에 쓰려면 2×25G + 4×10G 모드를 확인하세요.</p>
+    <p><a target="_blank" rel="noopener noreferrer" href="https://www.f5.com/content/dam/f5/corp/global/pdf/products/f5-application-delivery-controller-system-rseries-data-sheet.pdf">F5 rSeries 공식 사양서 ↗</a>　<a target="_blank" rel="noopener noreferrer" href="https://clouddocs.f5.com/training/community/rseries-training/html/rseries_networking.html">포트 조합 안내 ↗</a></p><p id="source-status" class="hint"></p>
    </details>
   </div>
  </section>
  <div class="notice"><p><strong>수치 비교는 후보 선정의 시작입니다.</strong> 최종 제안 전에는 최신 공식 사양과 기능·라이선스·시험조건을 확인하세요.</p></div>
 </main>
-<footer><span class="footer-brand">F5 / RFQ</span><span>고객정보·인증정보는 입력하지 마세요.</span></footer>
+<footer><span class="footer-brand">F5 RFQ · 비공식 사양 비교 도구</span><span><a href="https://raonl.github.io/f5-solutions-pages/">솔루션 가이드 ↗</a>　<a href="https://raonl.github.io/f5-lifecycle-pages/">제품 라이프사이클 ↗</a></span></footer>
 </body></html>

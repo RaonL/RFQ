@@ -52,3 +52,25 @@ test('GSLB and hardware SSL still compare when a document includes an SSLO claus
  assert.equal(best.passed,2);assert.equal(best.checks[0].comparisonBasis,'DNS Express 기준');
  assert.equal(evaluate('r2800','SSLO 처리량 10Gbps Memory 32GB').checks[0].key,'memory_gb');
 });
+
+test('production catalogue matches the multi-group example and handles TLS, storage and shared slots',()=>{
+ const groups=parseGroups('[외부망]\n10GbE SFP+ 12Port 이상\nL4 40G 이상\n동시 세션 3천만개 이상\n[내부망]\nL4/L7 40G / 30G 이상\n초당 신규 연결 수 50만 CPS 이상');
+ assert.deepEqual(groups.map(g=>rankModels(models,g.requirements).find(e=>e.numericCandidate)?.model.model),['F5 r10600','F5 r4600']);
+ const first=rankModels(models,group('SSL TPS (RSA 2048bit) 60000 이상\nECDSA P-256 TPS 30000 이상\nSSD 1TB 이상').requirements)[0];
+ assert.equal(first.model.model,'F5 r5600');
+ assert.equal(first.numericCandidate,true);
+ assert.ok(first.checks.every(c=>c.sourceUrl.startsWith('https://www.f5.com/')));
+ assert.equal(rankModels(models,group('25G SFP28 4Port 이상\n10G Copper 4Port 이상').requirements).some(e=>e.numericCandidate),false);
+ assert.equal(evaluate('r10600','SSD 2TB 이상').failed,1);
+ assert.equal(evaluate('r2800','L4 RPS 1.8M 이상').passed,1);
+});
+
+test('published RFQ model rows use allowed fields and mask unrelated notes',()=>{
+ const data=JSON.parse(readFileSync('dist/data/catalogue.json','utf8'));
+ assert.equal(data.f5_models.length,13);
+ for(const item of data.comparisons){
+  const m=data.f5_models.find(m=>m.model===item.f5_model);
+  assert.ok(item.rows.every(row=>Object.hasOwn(m.specs,row.metric)&&m.specs[row.metric]===row.values[m.model]));
+ }
+ assert.ok(!JSON.stringify(data).includes('제안모델이'));
+});

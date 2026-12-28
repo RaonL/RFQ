@@ -11,9 +11,37 @@ if(!Array.isArray(reference.f5_models)||!reference.f5_models.length)throw new Er
 if(!fixture&&reference.fixture)throw new Error('시험용 사양은 실제 배포에 사용할 수 없습니다.');
 const allowed=new Set(['L4/L7 Throughput','L4 CPS','L7 RPS (HTTP)','SSL TPS (RSA 2K)','SSL TPS RSA 2K','SSL Bulk','동시 커넥션','인터페이스','Memory','Storage','CPU / Tenancy','CPU (Total)']);
 const servicePerformance=fixture?{}:JSON.parse(await readFile(join(root,'data/service_performance.json'),'utf8'));
-const catalogue={schema_version:2,fixture,source_note:'원본 등록값 재사용. 공식 개정/라이선스/시험조건 재검토 필요.',sources:(reference.sources??[]).map(s=>({type:s.type,name:s.name})),
- f5_models:reference.f5_models.map(m=>({model:m.model,tier:m.tier,series:m.series,specs:Object.fromEntries(Object.entries(m.specs??{}).filter(([k])=>allowed.has(k))),metrics:m.metrics??{},metric_evidence:m.metric_evidence??{},servicePerformance:servicePerformance[m.model]})),
- comparisons:(reference.comparisons??[]).map(c=>({f5_model:c.f5_model,competitors:c.competitors??[],rows:c.rows??[]}))};
+// Keep the legacy Flask catalogue independent of the Pages data review.
+const review=fixture?null:JSON.parse(await readFile(join(root,'data/rseries-static.json'),'utf8'));
+if(review)for(const m of reference.f5_models){
+ const extra=review.models[m.model];
+ if(!extra)continue;
+ Object.assign(m.specs,extra.specs);
+ m.metrics={...m.metrics,...extra.metrics};
+ m.datasheet_page=extra.page;
+}
+function evidence(m){
+ const records={...m.metric_evidence};
+ if(!m.datasheet_page)return records;
+ const url=review.url+'#page='+m.datasheet_page;
+ const notes={
+  l4_rps:'L4 HTTP 요청 수',l7_rps:'L7 HTTP 요청 수',l4_cps:'L4 신규 연결 수',
+  l4_gbps:'L4 처리량',l7_gbps:'L7 처리량',concurrent_connections:'L4 최대 동시 연결',
+  ssl_gbps:'암호화 처리량(Bulk)',ssl_tps:'RSA 2K',ecdsa_tps:'ECDHE-ECDSA P-256',
+  ssd_gb:'SSD 1개 기준 명목 용량 · RAID 1은 합산하지 않음',memory_gb:'장비 메모리'
+ };
+ if(m.metrics?.cpu_cores)notes.cpu_cores='프로세서 물리 코어 수';
+ for(const [key,note] of Object.entries(notes)){
+  records[key]??={url,verified:true,checked_at:review.checked_at,conditions:note+' · F5 rSeries DS-GTM-1355475524 · 성능은 LTM 단독 기준'};
+ }
+ return records;
+}
+const catalogue={schema_version:2,fixture,source_note:'rSeries 데이터시트 및 등록값 기준. 라이선스와 실측 조건 별도 확인.',sources:(reference.sources??[]).map(s=>({type:s.type,name:s.type==='xlsx'?'기존 모델 비교표 (참고용)':s.name})),
+ f5_models:reference.f5_models.map(m=>({model:m.model,tier:m.tier,series:m.series,specs:Object.fromEntries(Object.entries(m.specs??{}).filter(([k])=>allowed.has(k))),metrics:m.metrics??{},metric_evidence:evidence(m),servicePerformance:servicePerformance[m.model]})),
+ comparisons:(reference.comparisons??[]).map(c=>({f5_model:c.f5_model,competitors:c.competitors??[],rows:(c.rows??[]).filter(r=>allowed.has(r.metric)).map(r=>{
+   const base=reference.f5_models.find(m=>m.model===c.f5_model)?.specs[r.metric];
+   return {metric:r.metric,values:Object.fromEntries([c.f5_model,...c.competitors].map(k=>[k,k===c.f5_model?base:r.values?.[k]]))};
+ })}))};
 const output=join(root,fixture?'dist-fixture':'dist');
 try{if((await lstat(output)).isSymbolicLink())throw new Error('배포 폴더 심볼릭 링크는 허용하지 않습니다.');}catch(e){if(e.code!=='ENOENT')throw e;}
 await rm(output,{recursive:true,force:true});await mkdir(join(output,'data'),{recursive:true});
