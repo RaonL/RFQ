@@ -195,6 +195,31 @@ with sync_playwright() as p:
   assert app.input_value('#name')=='r2600' and app.input_value('.sku')==''
   assert app.input_value('#fx')==app.input_value('#fee')==app.input_value('#margin')==app.input_value('.list')==app.input_value('.dc')==''
   assert app.is_disabled('#customer')
+  app.fill('#quick','ltm')
+  expect(app.locator('#quickList [role=option]')).to_have_count(15)
+  expect(app.locator('#quickList [role=option]').first).to_contain_text('F5-BIG-LTM-R2600')
+  assert '$' not in app.inner_text('#quickList')
+  app.fill('#quick','Dns 2600')
+  expect(app.locator('#quickList [role=option]')).to_have_count(1)
+  app.press('#quick','ArrowDown')
+  app.press('#quick','Enter')
+  assert app.input_value('.sku')=='F5-BIG-DNS-R2600' and app.input_value('.list')==''
+  app.fill('.sku','ltm')
+  expect(app.locator('#rowList [role=option]')).to_have_count(15)
+  app.locator('#rowList [role=option]').first.click()
+  assert app.input_value('.sku')=='F5-BIG-LTM-R2600' and 'Local Traffic Manager' in app.input_value('.desc')
+  assert app.input_value('.dc')=='' and app.input_value('.list')==''
+  app.set_viewport_size({'width':360,'height':740})
+  app.click('#families button[data-term="DNS"]')
+  expect(app.locator('#quickList [role=option]')).to_have_count(15)
+  assert app.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  app.fill('.sku','dns r2800')
+  expect(app.locator('#rowList [role=option]')).to_have_count(1)
+  assert app.locator('#rowResults').evaluate('n=>n.getBoundingClientRect().right<=innerWidth')
+  app.press('.sku','Escape')
+  expect(app.locator('#rowResults')).to_be_hidden()
+  app.set_viewport_size({'width':1366,'height':820})
+  checks.append('LTM/DNS quick search, in-row suggestions, keyboard and mobile display with no prices')
   for selector,value in [('#fx','1,300'),('#fee','3'),('#margin','7'),('.sku','TEST-DEVICE'),('.list','1000'),('.dc','10')]:
    app.fill(selector,value)
   assert app.inner_text('#heroPrice')=='1,300,000원'
@@ -271,6 +296,12 @@ with sync_playwright() as p:
   assert app.inner_text('#heroPrice')=='1,300,000원'
   app.click('#buttons button.primary')
   expect(app.locator('#heroPrice')).to_have_text('2,600,000원')
+  app.fill('#quick','TEST-OPT')
+  expect(app.locator('#quickList [role=option]')).to_have_count(1)
+  expect(app.locator('#quickList')).to_contain_text('가격 확인 필요')
+  app.fill('#quick','TEST-R9999')
+  expect(app.locator('#quickList')).to_contain_text('$2,000.00')
+  app.press('#quick','Escape')
   app.click('#searchBook');app.fill('#q','TEST-OPT')
   expect(app.locator('#hits')).to_contain_text('가격 확인 필요')
   app.click('#hits button')

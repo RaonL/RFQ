@@ -34,3 +34,38 @@ test('public shell has no workbook and disallows network connections',()=>{
  assert.match(html,/connect-src 'none'/);
  assert.doesNotMatch(html,/https?:\/\//);
 });
+
+const searchApi={};
+for (const file of ['finder','models'])vm.runInNewContext(fs.readFileSync('site/quote/'+file+'.js','utf8'),{window:searchApi});
+const models=searchApi.publicModels;
+const find=searchApi.createProductFinder(models);
+test('public appliance codes contain no pricing and distinguish model numbers',()=>{
+ assert.equal(new Set(models.map(x=>x.sku)).size,90);
+ assert.ok(models.every(x=>x.rate===null&&x.list===null&&!('dc' in x)));
+ assert.equal(find('Ltm').length,15);
+ assert.equal(find('dns').length,15);
+ assert.equal(find('ltm 2600').length,1);
+ assert.equal(find('LTM r2600')[0].item.sku,'F5-BIG-LTM-R2600');
+ assert.equal(find('GTM 2600')[0].item.sku,'F5-BIG-DNS-R2600');
+ assert.equal(find('dns','r5800')[0].item.sku,'F5-BIG-DNS-R5800');
+ assert.equal(find('waf r2600')[0].item.sku,'F5-BIG-AWF-R2600');
+ assert.equal(find('apm 12900 ds').length,2);
+ assert.equal(find('ltm 9999').length,0);
+ for(const product of models)assert.equal(find(product.sku.toLowerCase())[0].item.sku,product.sku);
+});
+test('match product names ahead of incidental price-list headings',()=>{
+ const look=searchApi.createProductFinder([
+  {sku:'TEST-ADD',desc:'Other module',sub:'LTM'},
+  {sku:'TEST-DNS',desc:'Virtual Edition DNS'},
+  {sku:'TEST-OTHER',desc:'Local Traffic Manager'},
+  {sku:'TEST-ADN-STK',desc:'Container'},
+ ]);
+ assert.equal(look('ltm').length,1);assert.equal(look('ltm')[0].item.sku,'TEST-OTHER');
+ assert.equal(look('dns').length,1);assert.equal(look('ve dns')[0].item.sku,'TEST-DNS');
+});
+test('exact characters take precedence over tokenized SKU matches',()=>{
+ const pairs=['TEST-SFP-R','TEST-SFP+-R','TEST-AA-BC','TEST-A-ABC'];
+ const lookup=searchApi.createProductFinder(pairs.map(sku=>({sku,desc:'test'})));
+ for(const code of pairs)assert.equal(lookup(code.toLowerCase())[0].item.sku,code);
+ assert.equal(lookup('sfp+').length,1);
+});

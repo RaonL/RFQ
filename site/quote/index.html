@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <title>F5 견적 구성 | RFQ</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=autocomplete1">
 </head>
 <body>
 <header><div class="wrap flex"><div class="flex brand"><i></i>RFQ<span>견적 구성</span></div>
@@ -34,8 +34,21 @@
 <section class="box items">
  <div class="flex sectionhead"><h2><b>02</b>제품 구성</h2><div class="flex actions"><button id="clone">현재 안 복제</button><button id="add">＋ 비교안 추가</button></div></div>
  <div class="flex book">
-  <div><strong id="bookTitle">SKU 가격표</strong><p id="bookInfo">APAC 가격표를 불러오거나 아래에 제품 코드를 직접 입력하세요.</p></div>
+  <div><strong id="bookTitle">제품 검색</strong><p id="bookInfo">공개 rSeries 제품 코드 · 정가는 직접 입력하거나 APAC 가격표를 불러오세요.</p></div>
   <div class="flex actions"><button id="openBook">가격표 불러오기</button><button id="compareBook" hidden>정가 대조</button><button id="searchBook" class="primary" hidden>SKU 검색</button></div>
+ </div>
+ <div class="quickPanel">
+  <div class="quickRow">
+   <div class="searchBox">
+    <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" id="quick" placeholder="LTM, DNS, 모델명 또는 SKU 입력" aria-label="제품명 또는 SKU 빠른 검색" aria-controls="quickList" aria-expanded="false" aria-autocomplete="list" role="combobox" autocomplete="off" spellcheck="false">
+   </div>
+   <div class="flex" id="families" aria-label="제품군 바로 찾기"></div>
+  </div>
+  <div id="quickResults" hidden><div id="quickFilters" class="flex"></div>
+   <div id="quickList" role="listbox" aria-label="일치하는 제품"></div>
+   <div class="flex tail"><p id="quickStatus" role="status"></p><button class="link" id="moreResults">더 보기</button></div>
+  </div>
  </div>
  <div id="tabs" class="flex" role="group" aria-label="구성안 선택"></div>
  <div class="config">
@@ -58,10 +71,13 @@
 <footer><div><strong>파일 관리</strong>　작업 저장은 모든 구성안과 원가 조건을 JSON 파일로 저장합니다. 가격표 전체는 포함하지 않습니다. 새로고침 전에 저장하세요.</div><div>불러오기는 저장한 JSON, APM 표준 원가표(단일 시트), APAC 가격표(Classic 및 보고서 시트) XLSX를 지원합니다. 다른 양식은 엑셀 붙여넣기를 이용하세요.</div><div>가격과 라이선스 조건, 이중화 시 필요한 수량은 최종 발주 전에 확인하세요. 부가세는 계산에 포함하지 않습니다.</div></footer>
 </main>
 <dialog id="popup"><div class="flex sectionhead"><h2 id="heading"></h2><button class="close" id="close" aria-label="닫기">×</button></div><div id="body"></div><div class="flex" id="buttons"></div></dialog>
+<div id="rowResults" hidden><div id="rowList" role="listbox" aria-label="품목 자동 완성"></div><p id="rowStatus" role="status"></p></div>
 <div id="print"></div>
 <script type="application/json" id="seed">null</script>
 <script src="core.js"></script>
 <script src="import.js"></script>
 <script src="export.js"></script>
-<script src="app.js"></script>
+<script src="models.js"></script>
+<script src="finder.js"></script>
+<script src="app.js?v=autocomplete1"></script>
 </body></html>
