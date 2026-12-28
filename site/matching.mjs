@@ -198,6 +198,7 @@ export function rankModels(models,requirements){
 }
 export function formatNumber(value,unit='') {return value===null||value===undefined?'자료 없음':typeof value==='boolean'?'필수':`${new Intl.NumberFormat('ko-KR',{maximumFractionDigits:8}).format(value)} ${unit}`.trim();}
 export function registeredValue(check){
+ if(check.key==='physical_ports')return '동시 할당 불가';
  if(check.registeredOptions)return check.registeredOptions.map(o=>o.label+' · '+formatNumber(o.value,o.unit)).join('\n');
  return formatNumber(check.actual,check.unit);
 }
