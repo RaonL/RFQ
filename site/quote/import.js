@@ -221,8 +221,8 @@
       check(value(col + '5').toLowerCase().replace(/[\s./\d]/g, '') === label,
         '5행의 ' + col + '열 제목을 확인하세요. APM 견적 양식만 지원합니다.');
     }
-    const fx = number('G3'), fee = percent(number('J3')), margin = percent(number('L3'));
-    check(fx > 0 && fee + margin < 100, '환율(G3)은 양수여야 하고 부대비용(J3)과 마진율(L3)의 합은 100% 미만이어야 합니다.');
+    const fx = number('G3'), margin = percent(number('L3'));
+    check(fx > 0 && margin >= 0 && margin < 100, '환율(G3)은 양수여야 하고 총판 마진율(L3)은 0% 이상 100% 미만이어야 합니다.');
     const bundles = [];
     let bundle, deviceRow;
     for (const row of [...rows].sort((a, b) => a - b)) {
@@ -265,6 +265,6 @@
       bundle.lines.push({ kind, sku, desc, qty, list, dc, rate });
     }
     check(bundles.length, '불러올 장비가 없습니다.');
-    return { fx, fee, margin, bundles };
+    return { fx, margin, bundles };
   };
 })();

@@ -1,46 +1,40 @@
 (() => {
   'use strict';
-  const number = (n, hi = 1e9) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= hi;
-  // The unit price is rounded in KRW. Preserve the service percentage and USD
-  // fractions through all intermediate values; quantity is applied last.
-  // Use decimal rational arithmetic for half-step boundaries, even with
-  // fractional percentages or exchange rates.
-  function fraction(value) {
-    const [raw,exp='0']=String(value).split('e');
-    const digits = (raw.split('.')[1] || '').length - Number(exp);
-    return [BigInt(raw.replace('.',''))*10n**BigInt(Math.max(0,-digits)),10n**BigInt(Math.max(0,digits))];
-  }
-  function roundUnit(base,rate,dc,fx,fee,margin,step) {
-    const [[a,b],[r,s],[d,e],[x,y],[f,g],[m,n]]=[base,rate,dc,fx,fee,margin].map(fraction);
-    const top=a*r*(100n*e-d)*x*g*n;
-    const bottom=b*100n*s*e*y*(100n*g*n-f*n-m*g)*BigInt(step);
-    return bottom>0n ? Number((2n*top+bottom)/(2n*bottom))*step : null;
-  }
+  const number = (n, hi = 1e9) => Number.isFinite(n) && n >= 0 && n <= hi;
+  const marginOK = n => number(n,100) && n < 100;
+  const discounted = (list,dc) => number(list) && number(dc,100) ? list*(100-dc)/100 : null;
+  const portion = (base,rate) => number(base) && number(rate,100) ? base*rate/100 : null;
+  const sell = (base,margin) => base!=null && marginOK(margin) ? base*100/(100-margin) : null;
+  // Keep line totals unrounded through both sales stages. Only format in the UI and workbook.
   window.quoteCalc = data => {
-    const {fx, fee, margin, step} = data;
-    const ok = number(fx,1e6) && fx>0 && number(fee,100) && number(margin,100)
-      && fee + margin < 100 && [1,10,100,1000,10000].includes(step);
-    const plans = data.plans.map(plan => {
-      const device = plan.lines[0];
-      const lines = plan.lines.map(row => {
-        const linked = row.kind === 'service' && row.rate != null;
-        const list = !linked ? row.list : number(row.rate,100) && number(device.list)
-          ? device.list * row.rate / 100 : null;
-        const complete = row.sku.trim() && number(list) && number(row.dc,100)
-          && number(row.qty,100000) && Number.isInteger(row.qty) && row.qty>0;
-        const net = number(list) && number(row.dc,100) ? list*(100-row.dc)/100 : null;
-        const total = net==null || !(row.qty>0) ? null : net*row.qty;
-        const krw = net!=null && fx>0 ? net*fx : null;
-        const unit = ok && krw!=null ? roundUnit(linked ? device.list : list, linked ? row.rate : 100, row.dc,fx,fee,margin,step) : null;
-        const amount = unit==null || !(row.qty>0) ? null : unit*row.qty;
-        return {...row,list,net,total,krw,unit,amount,valid:!!complete && ok && Number.isSafeInteger(amount)};
+    const {fx,margin,reseller}=data;
+    const fxOK=number(fx,1e6) && fx>0;
+    const ok=fxOK && marginOK(margin) && marginOK(reseller);
+    const plans=data.plans.map(plan=>{
+      const base=plan.lines[0];
+      const lines=plan.lines.map(row=>{
+        const service=row.kind==='service';
+        const list=service && row.rate!=null ? portion(base.list,row.rate) : row.list;
+        const linkedNet=service && row.netRate!=null;
+        const net=linkedNet ? portion(discounted(base.list,base.dc),row.netRate) : discounted(list,row.dc);
+        const dc=!linkedNet ? row.dc : net==null || !number(list) ? null :
+          list===0 ? (net===0?0:null) : (list-net)*100/list;
+        const qtyOK=Number.isInteger(row.qty) && row.qty>0 && row.qty<=100000;
+        const listTotal=number(list) && qtyOK ? list*row.qty : null;
+        const total=net!=null && number(dc,100) && qtyOK ? net*row.qty : null;
+        const krw=fxOK && total!=null ? total*fx : null;
+        const distributor=sell(krw,margin);
+        const amount=sell(distributor,reseller);
+        const unit=amount==null ? null : amount/row.qty;
+        const valid=ok && !!row.sku.trim() && listTotal!=null && amount!=null && number(amount,Number.MAX_SAFE_INTEGER);
+        return {...row,list,dc,net,listTotal,total,krw,distributor,amount,unit,valid};
       });
-      const usd = lines.reduce((s,r)=>s+r.total,0);
-      const sum = lines.reduce((s,r)=>s+r.amount,0);
-      const cost = usd * fx, extra = sum * fee/100, profit = sum - cost - extra;
-      const valid = ok && plan.name.trim().length>0 && lines.length>0 && lines.every(r=>r.valid)
-        && Number.isSafeInteger(sum) && cost < Number.MAX_SAFE_INTEGER;
-      return {...plan,lines,sum,usd,cost,extra,profit,actual:sum ? profit/sum*100 : null,valid};
+      const subtotal=key=>lines.length && lines.every(l=>l.sku.trim() && Number.isFinite(l[key]))
+        ? lines.reduce((s,l)=>s+l[key],0) : null;
+      const listTotal=subtotal('listTotal'),usd=subtotal('total'),cost=subtotal('krw');
+      const distributor=subtotal('distributor'),sum=subtotal('amount');
+      const valid=ok && !!plan.name.trim() && lines.every(l=>l.valid) && number(sum,Number.MAX_SAFE_INTEGER);
+      return {...plan,lines,listTotal,usd,cost,distributor,sum,valid};
     });
     return {...data,ok,plans};
   };
