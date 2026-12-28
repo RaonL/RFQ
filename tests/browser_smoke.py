@@ -193,7 +193,9 @@ with sync_playwright() as p:
   assert cards.first.locator('a.quote-link').get_attribute('href')=='./quote/#r2600'
   app.goto('http://127.0.0.1:8765/RFQ/quote/index.html#r2600')
   assert app.input_value('#name')=='r2600' and app.input_value('.sku')==''
-  assert app.input_value('#fx')==app.input_value('#fee')==app.input_value('#margin')==app.input_value('.list')==app.input_value('.dc')==''
+  assert not app.locator('#fee, #step').count()
+  assert app.input_value('#fx')==app.input_value('#margin')==app.input_value('.list')==app.input_value('.dc')==''
+  assert app.input_value('#reseller') in ('','0')
   assert app.is_disabled('#customer')
   app.fill('#quick','ltm')
   expect(app.locator('#quickList [role=option]')).to_have_count(15)
@@ -220,22 +222,31 @@ with sync_playwright() as p:
   expect(app.locator('#rowResults')).to_be_hidden()
   app.set_viewport_size({'width':1366,'height':820})
   checks.append('LTM/DNS quick search, in-row suggestions, keyboard and mobile display with no prices')
-  for selector,value in [('#fx','1,300'),('#fee','3'),('#margin','7'),('.sku','TEST-DEVICE'),('.list','1000'),('.dc','10')]:
+  for selector,value in [('#fx','1,300'),('#margin','10'),('#reseller','20'),('.sku','TEST-DEVICE'),('.list','1000'),('.dc','10')]:
    app.fill(selector,value)
-  assert app.inner_text('#heroPrice')=='1,300,000원'
+  assert app.inner_text('#heroPrice')=='1,625,000원'
   app.select_option('#ha','as')
   app.click('#insert')
   app.fill('input.sku[data-row="1"]','TEST-SERVICE')
   app.check('input[data-link]')
   app.fill('input.rate','20')
   app.fill('input.dc[data-row="1"]','25')
-  assert app.inner_text('#heroPrice')=='3,034,000원'
+  assert app.inner_text('#heroPrice')=='3,791,667원'
+  assert app.inner_text('#grid').count('Sub-Total')==1
+  for value in ['2,730,000','3,033,333','3,791,667']:
+   expect(app.locator('#grid')).to_contain_text(value)
   app.click('#clone')
   app.fill('input.list[data-row="0"]','2000')
-  assert app.inner_text('#heroPrice')=='6,066,000원'
+  assert app.inner_text('#heroPrice')=='7,583,333원'
+  assert app.inner_text('#grid').count('Sub-Total')==2
+  assert app.locator('#grid input.sku:enabled').count()==2
+  for value in ['3,791,667','7,583,333']:
+   expect(app.locator('#grid')).to_contain_text(value)
   app.select_option('#scope','all')
   app.click('#email')
-  assert 'TEST-SERVICE' in app.input_value('#draft') and '할인율' not in app.input_value('#draft')
+  draft=app.input_value('#draft')
+  assert 'TEST-SERVICE' in draft and '3,791,667' in draft and '7,583,333' in draft
+  assert not any(word in draft for word in ('원가','마진','총판','환율','할인율'))
   app.click('#close')
   app.click('#preview')
   assert app.locator('#body .paper table').count()==2 and '원가' not in app.inner_text('#body')
@@ -248,30 +259,55 @@ with sync_playwright() as p:
   with app.expect_download() as download:app.click('#customer')
   with ZipFile(download.value.path()) as book:
    sheet=book.read('xl/worksheets/sheet1.xml').decode()
-   assert '할인율' not in sheet and '마진' not in sheet and '6066000' in sheet
+   assert not any(term in sheet for term in ('할인율','원가','마진','총판','Reseller','Net Total','List Total'))
+   assert '7583333.33' in sheet and '3791666.66' in sheet
+  with app.expect_download() as download:app.click('#internal')
+  with ZipFile(download.value.path()) as book:
+   sheet=book.read('xl/worksheets/sheet1.xml').decode()
+   assert sheet.count('Sub-Total')==2 and '부대비용' not in sheet and 'ROUND(' not in sheet
+   assert '총판 마진율' in sheet and '리셀러 마진율' in sheet
   with app.expect_download() as download:app.click('#save')
   saved=Path(download.value.path()).read_bytes()
+  work=json.loads(saved)
+  assert work['format']=='f5-bom-v2'
+  assert work['state']['margin']==10 and work['state']['reseller']==20
+  assert not {'fee','step'}.intersection(work['state'])
   dialogs=[]
   def handle_prompt(dialog):
    dialogs.append((dialog.type,dialog.message))
    print('Import dialog',dialog.type,dialog.message,flush=True)
    dialog.accept()
   app.on('dialog',handle_prompt)
-  app.fill('#margin','97')
+  app.fill('#margin','90')
+  assert app.is_enabled('#customer')  # Each margin is valid even if their sum exceeds 100%.
+  app.fill('#reseller','100')
+  assert app.is_disabled('#customer')
+  app.fill('#reseller','0')
+  app.fill('#margin','100')
   assert app.is_disabled('#customer')
   app.set_input_files('#file',{'name':'test.json','mimeType':'application/json','buffer':saved})
-  expect(app.locator('#heroPrice')).to_have_text('3,034,000원')
+  expect(app.locator('#heroPrice')).to_have_text('3,791,667원')
+  assert app.input_value('#margin')=='10' and app.input_value('#reseller')=='20'
+  assert app.inner_text('#grid').count('Sub-Total')==2
+  # The service net ratio applies to the base unit after its discount, before quantity.
+  work['state']['plans'][0]['lines'][1].update(netRate=10,dc=None)
+  app.set_input_files('#file',{'name':'linked.json','mimeType':'application/json','buffer':json.dumps(work).encode()})
+  expect(app.locator('#heroPrice')).to_have_text('3,575,000원')
+  checks.append('separate margins, unrounded subtotals, active model editing and v2 service net rate restore')
   # Tiny generated fixture for the original APM column layout.
   buf=io.BytesIO()
   with ZipFile(buf,'w',compression=ZIP_DEFLATED) as book:
    book.writestr('xl/workbook.xml','<workbook/>')
-   fields={'G3':1300,'J3':0.03,'L3':0.07,'A5':'Product','B5':'Desc.','C5':'Qty','D5':'List Price','E5':'D/C','K5':'Base CCU','L5':'Max CCU','M5':'Max Access Sessions1','N5':'Max SWG','A6':'TEST-R9999-B','B6':'test','C6':1,'D6':1000,'E6':0.1}
+   fields={'G3':1300,'J3':0.99,'L3':0.10,'A5':'Product','B5':'Desc.','C5':'Qty','D5':'List Price','E5':'D/C','K5':'Base CCU','L5':'Max CCU','M5':'Max Access Sessions1','N5':'Max SWG','A6':'TEST-R9999-B','B6':'test','C6':1,'D6':1000,'E6':0.1}
    cells=''.join(f'<c r="{k}" t="inlineStr"><is><t>{v}</t></is></c>' if isinstance(v,str) else f'<c r="{k}"><v>{v}</v></c>' for k,v in fields.items())
    book.writestr('xl/worksheets/sheet1.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row>'+cells+'</row></sheetData></worksheet>')
   app.set_input_files('#file',{'name':'test.xlsx','mimeType':'application/octet-stream','buffer':buf.getvalue()})
   expect(app.locator('#load')).to_be_enabled()
   expect(app.locator('#name')).to_have_value('r9999 Base')
   assert app.input_value('#name')=='r9999 Base',(app.input_value('#name'),dialogs,errors)
+  # Historical J3 is ignored even when it would invalidate the old percentage sum.
+  assert app.input_value('#margin')=='10' and app.input_value('#reseller') in ('0','20')
+  app.fill('#reseller','0')
   assert app.inner_text('#heroPrice')=='1,300,000원'
   assert not errors,errors
   checks.append('empty quote, model hand-off, HA, support, comparison, email, print, customer workbook, JSON restore, local XLSX import')
@@ -339,6 +375,23 @@ with sync_playwright() as p:
   assert app.is_disabled('#customer')
   assert not errors,errors
   checks.append('exact SKU autofill before and after local XLSX or HTML import, preserves quantities and discounts')
+  app.reload()
+  app.click('#paste')
+  app.fill('#rows','Model\tModel#\tQty\tList Price\tList Total\tDC\nDemo\tTEST-1\t2\t$1,000.00\t$2,000.00\t10%\n\tTEST-2\t1\t100\t100\t2%\n\tSub-Total\t\t\t$2,100.00\nAlternative\tTEST-3\t1\t123\t123\t0')
+  app.click('#buttons button.primary')
+  expect(app.locator('#sub0usd')).to_have_text('$1,898.00')
+  expect(app.locator('#sub1usd')).to_have_text('$123.00')
+  app.click('#grid [data-activate="1"]')
+  assert app.input_value('.sku')=='TEST-3'
+  app.click('#insert')
+  app.fill('input.sku[data-row="1"]','TEST-SUPPORT')
+  app.check('input[data-link]')
+  app.fill('input.rate','30')
+  app.check('input[data-netlink]')
+  app.fill('input.netRate','10')
+  expect(app.locator('#sub1usd')).to_have_text('$135.30')
+  assert not errors,errors
+  checks.append('grouped Excel paste, switch via model name and separate service net rate input')
   browser.close()
 (ART/'browser-results.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'scope':'Offline fixture harness and production build at /RFQ/ using local request interception. External CDN, PDF and XLSX not exercised.'},ensure_ascii=False,indent=2))
 print(json.dumps({'passed':len(checks),'checks':checks},ensure_ascii=False,indent=2))

@@ -42,7 +42,7 @@
       ['155EB0', 10], ['A41234', 11, true], ['536578', 9]
     ].map(([color, size, bold]) => '<font>' + (bold ? '<b/>' : '') + '<sz val="' + size +
       '"/><color rgb="FF' + color + '"/><name val="Malgun Gothic"/></font>');
-    const fills = ['none','gray125','14243C','304361','E7EFF8','F4F8FD','FFF0F2','B40D35'].map((c, i) =>
+    const fills = ['none','gray125','14243C','304361','E7EFF8','F4F8FD','FFF0F2','B40D35','FFEB59'].map((c, i) =>
       '<fill><patternFill patternType="' + (i < 2 ? c + '"/>' : 'solid"><fgColor rgb="FF' + c +
       '"/><bgColor indexed="64"/></patternFill>') + '</fill>');
     const xfs = [], index = {};
@@ -67,7 +67,11 @@
     xf('sum', 5, 6, 'right', 3);
     if (!customer) {
       xf('hint', 6, 5, 'center');
-      xf('setting', 4, 5, 'center', 3);
+      xf('model', 3, 5, 'center');
+      xf('subtotal', 3, 4, 'center');
+      xf('usdSum', 3, 4, 'right', 4);
+      xf('wonSum', 3, 8, 'right', 3);
+      xf('derived', 0, 0, 'center', 10);
       xf('fx', 4, 5, 'center', 4);
       xf('pct', 4, 5, 'center', 10);
       xf('input', 4, 0, 'right', 4);
@@ -97,10 +101,10 @@
   window.quoteExcel = (input, customer = false) => {
     const {index, part} = styles(customer);
     const name = customer ? '견적서' : '내부 원가표';
-    const widths = customer ? [3, 26, 48, 9, 18, 19] : [3, 24, 39, 10, 11, 15, 11, 15, 15, 16, 16, 17];
-    const headings = ['품목 코드', '품목 및 사양', '수량', ...(customer ? [] :
-      ['지원율', '정가 (USD)', '할인율', '순단가 (USD)', '순금액 (USD)', '환산단가 (원)']), '제안단가 (원)', '제안금액 (원)'];
-    const last = customer ? 'F' : 'L', beforeLast = customer ? 'E' : 'K';
+    const widths = customer ? [26, 48, 9, 18, 19] : [19, 30, 8, 15, 16, 11, 15, 16, 17, 17, 17, 3, 14, 14];
+    const headings = customer ? ['품목 코드', '품목 및 사양', '수량', '제안단가 (원)', '제안금액 (원)'] :
+      ['Model', 'Model#', 'Qty', 'List Price', 'List Total', 'DC', 'Net Price', 'Net Total', '원가', '총판', 'Reseller'];
+    const last = customer ? 'E' : 'K';
     const rows = [], merges = [];
     let row = 0, cells = [];
     const start = () => { row++; cells = []; };
@@ -117,50 +121,82 @@
     }
     start(); finish(10);
     start();
-    text('B', 'F5   |   ' + name, 'title', customer ? 'D' : 'J');
-    text(beforeLast, input.date, 'date');
-    merges.push('<mergeCell ref="' + beforeLast + row + ':' + last + row + '"/>');
+    text('A', 'F5   |   ' + name, 'title', customer ? 'C' : 'I');
+    text(customer ? 'D' : 'J', input.date, 'date', last);
     finish(38);
     for (const [label, value] of [['고객사', input.client], ['프로젝트', input.title]]) {
-      start(); text('B', label, 'label'); text('C', value, 'text', last); finish(height(value, customer ? 72 : 123));
+      start(); text('A', label, 'label'); text('B', value, 'text', last); finish(height(value, customer ? 72 : 123));
     }
     if (!customer) {
       start();
-      text('B', '환율 (원/USD)', 'label'); num('C', input.fx, 'fx');
-      text('D', '부대비용', 'label'); num('E', input.fee / 100, 'pct');
-      text('F', '목표 마진율', 'label'); num('G', input.margin / 100, 'pct');
-      text('H', '반올림 (원)', 'label'); num('I', input.step, 'setting');
-      text('J', '파란색은 직접 입력하는 값입니다.', 'hint', 'L');
-      finish(32);
+      text('A', '환율 (원/USD)', 'label'); num('B', input.fx, 'fx');
+      text('C', '총판 마진율', 'label', 'D'); num('E', input.margin / 100, 'pct');
+      text('F', '리셀러 마진율', 'label', 'G'); num('H', input.reseller / 100, 'pct');
+      text('I', 'List · Net은 USD, 원가 · 총판 · Reseller는 원 단위입니다.', 'hint', 'K');
+      text('M', '파란색은 입력값입니다.', 'hint', 'N');
+      finish(38);
     }
     start();
-    headings.forEach((label, i) => text(String.fromCharCode(66 + i), label, 'header'));
+    headings.forEach((label, i) => text(String.fromCharCode(65 + i), label, 'header'));
+    if (!customer) {
+      text('M', '서비스 정가율', 'label');
+      text('N', '서비스 순가율', 'label');
+    }
     finish(31);
     const header = row;
     for (const plan of input.plans) {
       if (!plan.lines.length) continue;
-      start(); text('B', plan.name, 'plan', last); finish(height(plan.name, customer ? 80 : 135));
-      const first = row + 1;
+      if (customer) {
+        start(); text('A', plan.name, 'plan', last); finish(height(plan.name, 80));
+      }
+      const first = row + 1, end = row + plan.lines.length;
+      if (!customer && first < end) merges.push('<mergeCell ref="A' + first + ':A' + end + '"/>');
       for (const line of plan.lines) {
         start();
-        text('B', line.sku, 'text'); text('C', line.desc, 'text'); num('D', line.qty, 'qty');
         if (customer) {
-          num('E', line.unit, 'won');
-        } else {
-          const derived = line.kind === 'service' && line.rate != null;
-          if (derived) num('E', line.rate / 100, 'rate');
-          num('F', line.list, derived ? 'usd' : 'input', derived ? 'F' + first + '*E' + row : '');
-          num('G', line.dc / 100, 'rate');
-          num('H', line.net, 'usd', 'F' + row + '*(1-G' + row + ')');
-          num('I', line.total, 'usd', 'H' + row + '*D' + row);
-          num('J', line.krw, 'won', 'H' + row + '*$C$5');
-          num('K', line.unit, 'won', 'ROUND(J' + row + '/(1-($E$5+$G$5))/$I$5,0)*$I$5');
+          // The public workbook is independent of the internal sheet. Only final
+          // customer prices are copied, with rounding left to Excel's number format.
+          text('A', line.sku, 'text'); text('B', line.desc, 'text'); num('C', line.qty, 'qty');
+          num('D', line.unit, 'won'); num('E', line.amount, 'won');
+          finish(Math.max(height(line.sku, widths[0] - 5), height(line.desc, widths[1] - 7)));
+          continue;
         }
-        num(last, line.amount, 'won', beforeLast + row + '*D' + row);
-        finish(Math.max(height(line.sku, widths[1] - 5), height(line.desc, widths[2] - 7)));
+        const linkedList = line.kind === 'service' && line.rate != null;
+        const linkedNet = line.kind === 'service' && line.netRate != null;
+        if (row === first) text('A', plan.name, 'model');
+        text('B', line.sku, 'text'); num('C', line.qty, 'qty');
+        num('D', line.list, linkedList ? 'usd' : 'input', linkedList ? 'D' + first + '*M' + row : '');
+        num('E', line.listTotal, 'usd', 'D' + row + '*C' + row);
+        if (linkedNet) {
+          num('F', line.list ? 1 - line.net / line.list : 0, 'derived',
+            'IF(D' + row + '=0,0,1-G' + row + '/D' + row + ')');
+          num('G', line.net, 'usd', 'G' + first + '*N' + row);
+        } else {
+          num('F', line.dc / 100, 'rate');
+          num('G', line.net, 'usd', 'D' + row + '*(1-F' + row + ')');
+        }
+        num('H', line.total, 'usd', 'G' + row + '*C' + row);
+        num('I', line.krw, 'won', 'H' + row + '*$B$5');
+        num('J', line.distributor, 'won', 'I' + row + '/(1-$E$5)');
+        num('K', line.amount, 'won', 'J' + row + '/(1-$H$5)');
+        if (linkedList) num('M', line.rate / 100, 'rate');
+        if (linkedNet) num('N', line.netRate / 100, 'rate');
+        finish(Math.max(height(line.sku, widths[1] - 5), Math.ceil(height(plan.name, widths[0] - 2) / plan.lines.length)));
       }
-      start(); text('B', '구성 합계 (원)', 'totalLabel', beforeLast);
-      num(last, plan.sum, 'sum', 'SUM(' + last + first + ':' + last + (row - 1) + ')');
+      start();
+      const sum = (col, value, style) => num(col, value, style, 'SUM(' + col + first + ':' + col + end + ')');
+      if (customer) {
+        text('A', '구성 합계 (원)', 'totalLabel', 'D');
+        sum('E', plan.sum, 'sum');
+      } else {
+        text('A', 'Sub-Total', 'subtotal', 'D');
+        sum('E', plan.listTotal, 'usdSum');
+        text('F', '', 'subtotal', 'G');
+        sum('H', plan.usd, 'usdSum');
+        sum('I', plan.cost, 'wonSum');
+        sum('J', plan.distributor, 'wonSum');
+        sum('K', plan.sum, 'wonSum');
+      }
       finish(31);
       start(); finish(9);
     }
@@ -170,13 +206,18 @@
       '<pane ySplit="' + header + '" topLeftCell="A' + (header+1) + '" activePane="bottomLeft" state="frozen"/>' +
       '</sheetView></sheetViews><cols>' + cols.join('') + '</cols><sheetData>' + rows.join('') + '</sheetData>' +
       '<mergeCells count="' + merges.length + '">' + merges.join('') + '</mergeCells>' +
+      (customer ? '' : '<dataValidations count="2">' +
+        '<dataValidation type="decimal" operator="greaterThan" showErrorMessage="1" error="환율은 0보다 커야 합니다." sqref="B5">' +
+        '<formula1>0</formula1></dataValidation>' +
+        '<dataValidation type="custom" showErrorMessage="1" error="마진율은 0% 이상 100% 미만입니다." sqref="E5 H5">' +
+        '<formula1>AND(ISNUMBER(E5),E5&gt;=0,E5&lt;1)</formula1></dataValidation></dataValidations>') +
       '<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.5" header="0.2" footer="0.2"/>' +
       '<pageSetup paperSize="9" orientation="' + (customer ? 'portrait' : 'landscape') + '" fitToWidth="1" fitToHeight="0"/>' +
       '<headerFooter><oddFooter>&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>';
     const workbook = '<workbook xmlns="' + sheetNS + '" xmlns:r="' + relNS + '"><sheets><sheet name="' + name +
       '" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'' +
       name + '\'!$' + header + ':$' + header + '</definedName><definedName name="_xlnm.Print_Area" localSheetId="0">\'' +
-      name + '\'!$B$2:$' + last + '$' + (row-1) + '</definedName></definedNames><calcPr calcId="0" calcMode="auto" fullCalcOnLoad="1"/></workbook>';
+      name + '\'!$A$2:$' + last + '$' + (row-1) + '</definedName></definedNames><calcPr calcId="0" calcMode="auto" fullCalcOnLoad="1"/></workbook>';
     const rels = items => '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       items.map(([kind, path], i) => '<Relationship Id="rId' + (i+1) + '" Type="' + relNS + '/' + kind + '" Target="' + path + '"/>').join('') +
       '</Relationships>';
