@@ -11,11 +11,19 @@ if(!Array.isArray(reference.f5_models)||!reference.f5_models.length)throw new Er
 if(!fixture&&reference.fixture)throw new Error('시험용 사양은 실제 배포에 사용할 수 없습니다.');
 const allowed=new Set(['L4/L7 Throughput','L4 CPS','L7 RPS (HTTP)','SSL TPS (RSA 2K)','SSL TPS RSA 2K','SSL Bulk','동시 커넥션','인터페이스','Memory','Storage','CPU / Tenancy','CPU (Total)']);
 const servicePerformance=fixture?{}:JSON.parse(await readFile(join(root,'data/service_performance.json'),'utf8'));
-const specUrl='https://www.f5.com/content/dam/f5/corp/global/pdf/products/f5-application-delivery-controller-system-rseries-data-sheet.pdf';
+// Keep the legacy Flask catalogue independent of the Pages data review.
+const review=fixture?null:JSON.parse(await readFile(join(root,'data/rseries-static.json'),'utf8'));
+if(review)for(const m of reference.f5_models){
+ const extra=review.models[m.model];
+ if(!extra)continue;
+ Object.assign(m.specs,extra.specs);
+ m.metrics={...m.metrics,...extra.metrics};
+ m.datasheet_page=extra.page;
+}
 function evidence(m){
  const records={...m.metric_evidence};
  if(!m.datasheet_page)return records;
- const url=specUrl+'#page='+m.datasheet_page;
+ const url=review.url+'#page='+m.datasheet_page;
  const notes={
   l4_rps:'L4 HTTP 요청 수',l7_rps:'L7 HTTP 요청 수',l4_cps:'L4 신규 연결 수',
   l4_gbps:'L4 처리량',l7_gbps:'L7 처리량',concurrent_connections:'L4 최대 동시 연결',
@@ -24,7 +32,7 @@ function evidence(m){
  };
  if(m.metrics?.cpu_cores)notes.cpu_cores='프로세서 물리 코어 수';
  for(const [key,note] of Object.entries(notes)){
-  records[key]??={url,verified:true,checked_at:'2026-12-28',conditions:note+' · F5 rSeries DS-GTM-1355475524 · 성능은 LTM 단독 기준'};
+  records[key]??={url,verified:true,checked_at:review.checked_at,conditions:note+' · F5 rSeries DS-GTM-1355475524 · 성능은 LTM 단독 기준'};
  }
  return records;
 }

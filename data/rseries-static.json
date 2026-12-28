@@ -1,0 +1,154 @@
+{
+  "checked_at": "2026-12-28",
+  "url": "https://www.f5.com/content/dam/f5/corp/global/pdf/products/f5-application-delivery-controller-system-rseries-data-sheet.pdf",
+  "models": {
+    "F5 r2600": {
+      "page": 13,
+      "metrics": {
+        "l4_rps": 850000,
+        "ecdsa_tps": 5000,
+        "ssl_gbps": 8,
+        "cpu_cores": 8
+      },
+      "specs": {
+        "인터페이스": "4x 25G/10G/1G SFP28, 4x 10G/1G Copper"
+      }
+    },
+    "F5 r2800": {
+      "page": 13,
+      "metrics": {
+        "l4_rps": 1800000,
+        "ecdsa_tps": 10000,
+        "ssl_gbps": 10,
+        "cpu_cores": 8
+      },
+      "specs": {
+        "인터페이스": "4x 25G/10G/1G SFP28, 4x 10G/1G Copper"
+      }
+    },
+    "F5 r4600": {
+      "page": 12,
+      "metrics": {
+        "l4_rps": 2500000,
+        "ecdsa_tps": 14000,
+        "ssl_gbps": 20,
+        "cpu_cores": 16
+      },
+      "specs": {
+        "인터페이스": "4x 25G/10G/1G SFP28, 4x 10G/1G Copper"
+      }
+    },
+    "F5 r4800": {
+      "page": 12,
+      "metrics": {
+        "l4_rps": 3500000,
+        "ecdsa_tps": 20000,
+        "ssl_gbps": 25,
+        "cpu_cores": 16
+      },
+      "specs": {
+        "인터페이스": "4x 25G/10G/1G SFP28, 4x 10G/1G Copper"
+      }
+    },
+    "F5 r5600": {
+      "page": 11,
+      "metrics": {
+        "l4_rps": 18000000,
+        "ecdsa_tps": 30000,
+        "ssl_gbps": 35
+      },
+      "specs": {
+        "CPU (Total)": "6 F5OS + 12 Tenancy",
+        "Storage": "1 TB M.2 SSD"
+      }
+    },
+    "F5 r5800": {
+      "page": 11,
+      "metrics": {
+        "l4_rps": 18000000,
+        "ecdsa_tps": 50000,
+        "ssl_gbps": 45
+      },
+      "specs": {
+        "Storage": "1 TB M.2 SSD"
+      }
+    },
+    "F5 r5900": {
+      "page": 10,
+      "metrics": {
+        "l4_rps": 18000000,
+        "ecdsa_tps": 70000,
+        "ssl_gbps": 50
+      },
+      "specs": {
+        "Storage": "1 TB M.2 SSD"
+      }
+    },
+    "F5 r10600": {
+      "page": 10,
+      "metrics": {
+        "l4_rps": 36000000,
+        "ecdsa_tps": 90000,
+        "ssl_gbps": 75
+      },
+      "specs": {
+        "Storage": "1 TB × 2 SSD (RAID 1)"
+      }
+    },
+    "F5 r10800": {
+      "page": 9,
+      "metrics": {
+        "l4_rps": 36000000,
+        "ecdsa_tps": 110000,
+        "ssl_gbps": 80
+      },
+      "specs": {
+        "Storage": "1 TB × 2 SSD (RAID 1)"
+      }
+    },
+    "F5 r10900": {
+      "page": 9,
+      "metrics": {
+        "l4_rps": 37000000,
+        "ecdsa_tps": 140000,
+        "ssl_gbps": 95
+      },
+      "specs": {
+        "Storage": "1 TB × 2 SSD (RAID 1)"
+      }
+    },
+    "F5 r12600-DS": {
+      "page": 16,
+      "metrics": {
+        "l4_rps": 37000000,
+        "ecdsa_tps": 208000,
+        "ssl_gbps": 95
+      },
+      "specs": {
+        "Storage": "2 TB × 2 SSD (RAID 1)"
+      }
+    },
+    "F5 r12800-DS": {
+      "page": 15,
+      "metrics": {
+        "l4_rps": 37000000,
+        "ecdsa_tps": 240000,
+        "ssl_gbps": 100
+      },
+      "specs": {
+        "Storage": "2 TB × 2 SSD (RAID 1)"
+      }
+    },
+    "F5 r12900-DS": {
+      "page": 15,
+      "metrics": {
+        "l4_rps": 37000000,
+        "ecdsa_tps": 300000,
+        "ssl_gbps": 110
+      },
+      "specs": {
+        "Storage": "2 TB × 2 SSD (RAID 1)"
+      }
+    }
+  }
+}

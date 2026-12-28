@@ -77,18 +77,11 @@
         "L7 RPS (HTTP)": "475K",
         "SSL TPS (RSA 2K)": "7K",
         "동시 커넥션": "19M",
-        "인터페이스": "4x 25G/10G/1G SFP28, 4x 10G/1G Copper",
+        "인터페이스": "4x 25G/10G SFP28, 4x 10G/1G Copper",
         "Memory": "32 GB",
         "Storage": "480GB M.2 SSD"
       },
-      "tier": 1,
-      "metrics": {
-        "l4_rps": 850000,
-        "ecdsa_tps": 5000,
-        "ssl_gbps": 8,
-        "cpu_cores": 8
-      },
-      "datasheet_page": 13
+      "tier": 1
     },
     {
       "series": "R2000",
@@ -99,19 +92,12 @@
         "L7 RPS (HTTP)": "875K",
         "SSL TPS (RSA 2K)": "15K",
         "동시 커넥션": "19M",
-        "인터페이스": "4x 25G/10G/1G SFP28, 4x 10G/1G Copper",
+        "인터페이스": "4x 25G/10G SFP28, 4x 10G/1G Copper",
         "Memory": "32 GB",
         "Storage": "480GB M.2 SSD",
         "제안모델이 10G 이하모델일때 대응방식 경쟁제품이 예를 들어 파이오링크 K1800 / K3200 / K3600 같은 1000~3000 시리즈급이면 F5는 보통 r2600로 제안하는 게 가장 현실적입니다. 다만 순수 수치만 보면 F5 r2600도 파이오링크 K3000대보다 한 체급 위입니다. 그래서 제안 포지셔닝은 동급 대체가 아니라 상위 호환 / 향후 확장형 대체로 잡는 게 좋습니다. Throughput 기준으로 보면 K1800 2G → r2600은 약 10배 이상 K3200 6G → r2600은 약 3배 이상 K3600 12G → r2600은 약 1.6배 이상": ""
       },
-      "tier": 2,
-      "metrics": {
-        "l4_rps": 1800000,
-        "ecdsa_tps": 10000,
-        "ssl_gbps": 10,
-        "cpu_cores": 8
-      },
-      "datasheet_page": 13
+      "tier": 2
     },
     {
       "series": "R4000",
@@ -122,18 +108,11 @@
         "L7 RPS (HTTP)": "1.3M",
         "SSL TPS (RSA 2K)": "30K",
         "동시 커넥션": "38M",
-        "인터페이스": "4x 25G/10G/1G SFP28, 4x 10G/1G Copper",
+        "인터페이스": "4x 25G/10G SFP28, 4x 10G/1G Copper",
         "Memory": "64 GB",
         "Storage": "480GB M.2 SSD"
       },
-      "tier": 3,
-      "metrics": {
-        "l4_rps": 2500000,
-        "ecdsa_tps": 14000,
-        "ssl_gbps": 20,
-        "cpu_cores": 16
-      },
-      "datasheet_page": 12
+      "tier": 3
     },
     {
       "series": "R4000",
@@ -144,18 +123,11 @@
         "L7 RPS (HTTP)": "1.8M",
         "SSL TPS (RSA 2K)": "45K",
         "동시 커넥션": "38M",
-        "인터페이스": "4x 25G/10G/1G SFP28, 4x 10G/1G Copper",
+        "인터페이스": "4x 25G/10G SFP28, 4x 10G/1G Copper",
         "Memory": "64 GB",
         "Storage": "480GB M.2 SSD"
       },
-      "tier": 4,
-      "metrics": {
-        "l4_rps": 3500000,
-        "ecdsa_tps": 20000,
-        "ssl_gbps": 25,
-        "cpu_cores": 16
-      },
-      "datasheet_page": 12
+      "tier": 4
     },
     {
       "series": "R5000",
@@ -168,16 +140,9 @@
         "동시 커넥션": "75M",
         "인터페이스": "2x 100G/40G QSFP28, 8x 25G/10G SFP28",
         "Memory": "128 GB",
-        "CPU (Total)": "6 F5OS + 12 Tenancy",
-        "Storage": "1 TB M.2 SSD"
+        "CPU (Total)": "18 vCPUs 또는 6 F5OS + 12 Tenancy"
       },
-      "tier": 5,
-      "metrics": {
-        "l4_rps": 18000000,
-        "ecdsa_tps": 30000,
-        "ssl_gbps": 35
-      },
-      "datasheet_page": 11
+      "tier": 5
     },
     {
       "series": "R5000",
@@ -190,16 +155,9 @@
         "동시 커넥션": "85M",
         "인터페이스": "2x 100G/40G QSFP28, 8x 25G/10G SFP28",
         "Memory": "128 GB",
-        "CPU / Tenancy": "6 F5OS + 18 Tenancy",
-        "Storage": "1 TB M.2 SSD"
+        "CPU / Tenancy": "6 F5OS + 18 Tenancy"
       },
-      "tier": 6,
-      "metrics": {
-        "l4_rps": 18000000,
-        "ecdsa_tps": 50000,
-        "ssl_gbps": 45
-      },
-      "datasheet_page": 11
+      "tier": 6
     },
     {
       "series": "R5000",
@@ -212,16 +170,9 @@
         "동시 커넥션": "100M",
         "인터페이스": "2x 100G/40G QSFP28, 8x 25G/10G SFP28",
         "Memory": "128 GB",
-        "CPU / Tenancy": "6 F5OS + 26 Tenancy",
-        "Storage": "1 TB M.2 SSD"
+        "CPU / Tenancy": "6 F5OS + 26 Tenancy"
       },
-      "tier": 7,
-      "metrics": {
-        "l4_rps": 18000000,
-        "ecdsa_tps": 70000,
-        "ssl_gbps": 50
-      },
-      "datasheet_page": 10
+      "tier": 7
     },
     {
       "series": "R10000",
@@ -234,16 +185,9 @@
         "동시 커넥션": "145M",
         "인터페이스": "4x 100G/40G QSFP28, 16x 25G/10G SFP28",
         "Memory": "256 GB",
-        "CPU / Tenancy": "12 F5OS + 24 Tenancy",
-        "Storage": "1 TB × 2 SSD (RAID 1)"
+        "CPU / Tenancy": "12 F5OS + 24 Tenancy"
       },
-      "tier": 8,
-      "metrics": {
-        "l4_rps": 36000000,
-        "ecdsa_tps": 90000,
-        "ssl_gbps": 75
-      },
-      "datasheet_page": 10
+      "tier": 8
     },
     {
       "series": "R10000",
@@ -256,16 +200,9 @@
         "동시 커넥션": "160M",
         "인터페이스": "4x 100G/40G QSFP28, 16x 25G/10G SFP28",
         "Memory": "256 GB",
-        "CPU / Tenancy": "12 F5OS + 28 Tenancy",
-        "Storage": "1 TB × 2 SSD (RAID 1)"
+        "CPU / Tenancy": "12 F5OS + 28 Tenancy"
       },
-      "tier": 9,
-      "metrics": {
-        "l4_rps": 36000000,
-        "ecdsa_tps": 110000,
-        "ssl_gbps": 80
-      },
-      "datasheet_page": 9
+      "tier": 9
     },
     {
       "series": "R10000",
@@ -278,16 +215,9 @@
         "동시 커넥션": "180M",
         "인터페이스": "4x 100G/40G QSFP28, 16x 25G/10G SFP28",
         "Memory": "256 GB",
-        "CPU / Tenancy": "12 F5OS + 36 Tenancy",
-        "Storage": "1 TB × 2 SSD (RAID 1)"
+        "CPU / Tenancy": "12 F5OS + 36 Tenancy"
       },
-      "tier": 10,
-      "metrics": {
-        "l4_rps": 37000000,
-        "ecdsa_tps": 140000,
-        "ssl_gbps": 95
-      },
-      "datasheet_page": 9
+      "tier": 10
     },
     {
       "series": "R12000",
@@ -301,16 +231,9 @@
         "동시 커넥션": "399M",
         "인터페이스": "4x 100G/40G QSFP28, 16x 25G/10G SFP28",
         "Memory": "512 GB",
-        "CPU / Tenancy": "12 F5OS + 44 Tenancy",
-        "Storage": "2 TB × 2 SSD (RAID 1)"
+        "CPU / Tenancy": "12 F5OS + 44 Tenancy"
       },
-      "tier": 11,
-      "metrics": {
-        "l4_rps": 37000000,
-        "ecdsa_tps": 208000,
-        "ssl_gbps": 95
-      },
-      "datasheet_page": 16
+      "tier": 11
     },
     {
       "series": "R12000",
@@ -324,16 +247,9 @@
         "동시 커넥션": "399M",
         "인터페이스": "4x 100G/40G QSFP28, 16x 25G/10G SFP28",
         "Memory": "512 GB",
-        "CPU / Tenancy": "12 F5OS + 52 Tenancy",
-        "Storage": "2 TB × 2 SSD (RAID 1)"
+        "CPU / Tenancy": "12 F5OS + 52 Tenancy"
       },
-      "tier": 12,
-      "metrics": {
-        "l4_rps": 37000000,
-        "ecdsa_tps": 240000,
-        "ssl_gbps": 100
-      },
-      "datasheet_page": 15
+      "tier": 12
     },
     {
       "series": "R12000",
@@ -347,16 +263,9 @@
         "동시 커넥션": "399M",
         "인터페이스": "4x 100G/40G QSFP28, 16x 25G/10G SFP28",
         "Memory": "512 GB",
-        "CPU / Tenancy": "12 F5OS + 60 Tenancy",
-        "Storage": "2 TB × 2 SSD (RAID 1)"
+        "CPU / Tenancy": "12 F5OS + 60 Tenancy"
       },
-      "tier": 13,
-      "metrics": {
-        "l4_rps": 37000000,
-        "ecdsa_tps": 300000,
-        "ssl_gbps": 110
-      },
-      "datasheet_page": 15
+      "tier": 13
     }
   ],
   "comparisons": [
