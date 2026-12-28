@@ -234,11 +234,11 @@ body { font-size:1rem; letter-spacing:-.018em; }
 .site-header nav { gap:30px; }
 .site-header nav a { color:#414b5e; }
 .intro { display:grid; grid-template-columns:minmax(0,1fr) minmax(330px,37%); align-items:center;
-         padding:32px 0; border:0; color:#fff; position:relative; isolation:isolate;
+         padding:32px 0; border:0; color:#fff; position:relative; isolation:isolate; overflow:clip;
          background:#0b0d17; box-shadow:0 0 0 100vmax #0b0d17; clip-path:inset(0 -100vmax); }
 .intro::before,.intro::after { content:""; position:absolute; z-index:-1; pointer-events:none; }
-.intro::before { inset:0 -18% 0 32%; background:radial-gradient(ellipse at 74% 80%,#65082a78,transparent 62%); }
-.intro::after { inset:0 -25% 0 21%; background:repeating-radial-gradient(ellipse 58% 152% at 58% -70%,transparent 0 8px,#ff275e63 8.5px,transparent 9.4px); transform:rotate(-10deg) scaleY(2); mask-image:linear-gradient(90deg,transparent,#0005 22%,transparent 49%,#0009 82%,transparent); }
+.intro::before { inset:0; background:radial-gradient(ellipse 32% 90% at 70% 75%,#65082a78,transparent); }
+.intro::after { inset:0 0 15% 18%; background:repeating-radial-gradient(ellipse 58% 152% at 58% -70%,transparent 0 8px,#ff275e63 8.5px,transparent 9.4px); transform:rotate(-10deg) scaleY(2); mask-image:linear-gradient(90deg,transparent,#0005 22%,transparent 49%,#0009 82%,transparent); }
 .eyebrow { display:flex; gap:10px; align-items:center; color:#ff7789; font-weight:680; font-size:.73rem; letter-spacing:.125em; margin-bottom:9px; }
 .eyebrow::before { content:""; background:#f12349; width:24px; height:2px; }
 h1 { font-size:clamp(1.8rem,3.25vw,2.8rem); line-height:1.22; letter-spacing:-.045em; }
