@@ -26,18 +26,22 @@ export function rowsToText(rows){
  const clean=rows.map(r=>r.map(x=>x===null||x===undefined?'':String(x).trim()));
  let header=-1,req=-1,metric=-1;const warnings=[];
  for(let i=0;i<Math.min(clean.length,20);i++){
-  const candidates=clean[i].map((x,j)=>/^(요구\s*(규격|사항|성능)|필수\s*규격|requirements?)$/i.test(x)?j:-1).filter(j=>j>=0);
+  const candidates=clean[i].map((x,j)=>/^(요구\s*(규격|사항|성능|사양|조건)|필수\s*규격|requirements?)$/i.test(x)?j:-1).filter(j=>j>=0);
   if(candidates.length){if(candidates.length>1)warnings.push('요구 열이 여러 개입니다. 첫 번째 요구 열을 사용하고 나머지도 원문에 보존합니다.');header=i;req=candidates[0];metric=clean[i].findIndex(x=>/^(항목|구분|성능항목|metric|item)$/i.test(x));break;}
  }
  const lines=[];
  if(header>=0){
-  const excluded=new Set(clean[header].map((x,j)=>/제품\s*사양|제안\s*(규격|사양)|검토\s*결과|offered|actual/i.test(x)?j:-1).filter(j=>j>=0));
+  const unit=clean[header].findIndex(x=>/^(단위|units?)$/i.test(x));
+  const op=clean[header].findIndex(x=>/^(비교조건|비교 조건|비교|부등호|operator)$/i.test(x));
+  const excluded=new Set(clean[header].map((x,j)=>/제품\s*(규격|사양|성능)|제안\s*(규격|사양|성능|값)|검토\s*결과|충족\s*여부|offered|actual/i.test(x)?j:-1).filter(j=>j>=0));
   for(const row of clean.slice(header+1)){
    if(!row.some(Boolean))continue;
    const label=metric>=0?(row[metric]??''):'',value=row[req]??'';
    if(!label&&!value)continue;
-   lines.push(value?`${label&& !value.includes(label)?label+' ':''}${value}`:`${label} 요구값 누락`);
-   row.forEach((v,j)=>{if(v&&j!==req&&j!==metric&&!excluded.has(j))lines.push(`${clean[header][j]??'추가 조건'}: ${v}`);});
+   const suffix=unit>=0&&/^[\d,.]+$/.test(value)?row[unit]??'':'';
+   const condition=op>=0?row[op]??'':'';
+   lines.push(value?[label&&!value.includes(label)?label:'',value+suffix,condition].filter(Boolean).join(' '):`${label} 요구값 누락`);
+   row.forEach((v,j)=>{if(v&&j!==req&&j!==metric&&j!==op&&!(j===unit&&(suffix||value.toLowerCase().includes(v.toLowerCase())))&&!excluded.has(j))lines.push(`${clean[header][j]??'추가 조건'}: ${v}`);});
   }
  }else {warnings.push('요구규격/제품사양 열을 식별하지 못했습니다. 추출된 원문을 편집하여 요구조건만 남기세요.');for(const row of clean)if(row.some(Boolean))lines.push(row.filter(v=>v!=='').join(' '));}
  return {text:lines.join('\n'),warnings};

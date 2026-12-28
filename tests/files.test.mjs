@@ -13,3 +13,7 @@ test('PDF row ordering is position based',()=>assert.equal(pdfItemsToText([{str:
 test('UTF-8 decoder does not silently drop invalid bytes',()=>assert.throws(()=>decodeText(new Uint8Array([255]),'utf-8')));
 test('file limit is 16MiB',()=>assert.equal(MAX_FILE_BYTES,16*1024*1024));
 test('oversized CSV text is rejected before creating cell arrays',()=>assert.throws(()=>parseDelimited('a'.repeat(250001))));
+test('separate units and comparison operators are preserved without importing bidder data',()=>{
+ const result=rowsToText([['항목','요구 사양','단위','비교 조건','제안 성능'],['L4 Throughput','40','Gbps','초과','95Gbps'],['Memory','32GB','GB','이상','128GB']]);
+ assert.equal(result.text,'L4 Throughput 40Gbps 초과\nMemory 32GB 이상');
+});

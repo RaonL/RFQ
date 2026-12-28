@@ -11,9 +11,9 @@ export const METRICS = [
  ['http_cps','HTTP CPS','CPS',/http\s*cps/ig],
  ['http_tps','HTTP TPS','TPS',/http\s*tps/ig],
  ['http_rps','HTTP RPS (계층 확인)','RPS',/http\s*rps/ig],
- ['l4_cps','L4 CPS','CPS',/(?:\bl4|엘포)\s*(?:cps\b|초당\s*신규\s*(?:연결|세션))|\bcps\b|connections per second|단위\s*커넥션/ig],
- ['l4_gbps','L4 Throughput','Gbps',/(?:\bl4|엘포)(?:은|는)?(?:\s*(?:throughput|처리량)|(?=\s*\d+(?:\.\d+)?\s*(?:기가|[gmt]bps)))/ig],
- ['l7_gbps','L7 Throughput','Gbps',/(?:\bl7|엘세븐)(?:은|는)?(?:\s*(?:throughput|처리량)|(?=\s*\d+(?:\.\d+)?\s*(?:기가|[gmt]bps)))/ig],
+ ['l4_cps','L4 CPS','CPS',/(?:\bl4|엘포)\s*cps\b|(?:(?:\bl4|엘포)\s*)?초당\s*신규\s*(?:연결|세션|커넥션)(?:\s*수)?|\bcps\b|connections per second|단위\s*커넥션/ig],
+ ['l4_gbps','L4 Throughput','Gbps',/(?:\bl4|엘포)(?:은|는)?(?:\s*(?:throughput|처리량|처리\s*성능)|(?=\s*\d+(?:\.\d+)?\s*(?:기가|[gmt]b(?:ps|it\/s|\/s)|g\b)))/ig],
+ ['l7_gbps','L7 Throughput','Gbps',/(?:\bl7|엘세븐)(?:은|는)?(?:\s*(?:throughput|처리량|처리\s*성능)|(?=\s*\d+(?:\.\d+)?\s*(?:기가|[gmt]b(?:ps|it\/s|\/s)|g\b)))/ig],
  ['concurrent_connections','동시 커넥션','CC',/concurrent\s*connections?|동시\s*(?:커넥션|세션|연결|접속)/ig],
  ['ssd_gb','SSD / Storage','GB',/storage|hard\s*(?:drive|disk)|disk(?:\s*:?\s*ssd)?|ssd(?:\s*storage)?|스토리지(?:\s*ssd)?/ig],
  ['memory_gb','Memory','GB',/memory|메모리|\bram\b|\bmem\b/ig],
@@ -39,7 +39,7 @@ const FEATURES=[
  ['backup_restore','백업·복구',/백업|복구|backup|restore/ig],
  ['integrity_document','무결성 확인서',/악의적인\s*백도어\s*미설치\s*확인서|백도어\s*미설치\s*확인서|무결성\s*확인서/ig]
 ];
-const NUMBER=/(\d+(?:,\d+)*(?:\.\d+)?)\s*(tbps|gbps|mbps|tbit\/s|gbit\/s|mbit\/s|tb|gb|mb|tib|gib|mib|억|만|ghz|mhz|vcpus?|cores?|코어|k|m|g)?/ig;
+const NUMBER=/(\d+(?:,\d+)*(?:\.\d+)?)\s*([tgm]b(?:ps|it\/s|\/s)|tb|gb|mb|tib|gib|mib|억|만|ghz|mhz|vcpus?|cores?|코어|k|m|g)?/ig;
 const HEADING=/^(?:\d+[.)]\s*)?(?:웹방화벽\s*\(waf\)|로그서버\s*\(waf\)|(?:dns\s*)?gslb|(?:big-ip\s+)?(?:sslo|ssl[-\s]+orchestrator)|dns\s*gslb\s*[-—–]\s*\D+|l4\s*스위치(?:\s*요구사항)?|\[.+\])$/i;
 const IGNORE=/^(?:구분|주요\s*기능요건|수량|단위|비고|h\/w|인터페이스|주요기능|세부내용|세부\s*규격|성능\s*및\s*규격|요구규격\s*[:：]?)$/i;
 export function normalizeText(text){
@@ -50,7 +50,7 @@ export function quantity(number,suffix='',unit=''){
  const raw=String(number); if(raw.includes(',')&&!/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(raw))return null;
  let n=Number(raw.replaceAll(',','')); const u=suffix.toLowerCase();
  if(unit==='GB') {const f={'':1,g:1,gb:1,mb:.001,tb:1000,gib:1.073741824,mib:.001048576,tib:1099.511627776};if(!(u in f))return null;n*=f[u];}
- else if(unit==='Gbps'){const f={'':1,g:1,gbps:1,mbps:.001,tbps:1000,'gbit/s':1,'mbit/s':.001,'tbit/s':1000};if(!(u in f))return null;n*=f[u];}
+ else if(unit==='Gbps'){const f={'':1,g:1,gbps:1,mbps:.001,tbps:1000,'gbit/s':1,'mbit/s':.001,'tbit/s':1000,'gb/s':1,'mb/s':.001,'tb/s':1000};if(!(u in f))return null;n*=f[u];}
  else if(unit==='GHz'){const f={'':1,ghz:1,mhz:.001};if(!(u in f))return null;n*=f[u];}
  else {const f={'':1,k:1e3,m:1e6,'만':1e4,'억':1e8,core:1,cores:1,'코어':1,vcpu:1,vcpus:1};if(!(u in f))return null;n*=f[u];}
  return Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER?n:null;
@@ -89,8 +89,8 @@ function koreanAmount(token){
  return String(total+section+(pending??0));
 }
 function spokenBody(body,unit){
- let s=body.replace(/(\d+만)\s+(?=\d+[천백십])/g,'$1');
- s=s.replace(/(?<![가-힣\d,.])[\d영일이삼사오육칠팔구십백천만억]+(?:\.\d+[십백천만억]?)?(?=\s|$|[은는을를건,]|기가|이상|이하)/g,
+ let s=body.replace(/(\d+[억만])\s+(?=\d+[천백십만])/g,'$1');
+ s=s.replace(/(?<![가-힣\d,.])[\d영일이삼사오육칠팔구십백천만억]+(?:\.\d+[십백천만억]?)?(?=\s|$|[은는을를건개회,]|세션|연결|커넥션|(?:cc|[crtq]ps)\b|기가|이상|이하|초과|미만)/gi,
   token=>/[가-힣]/.test(token)?koreanAmount(token):token);
  if(unit==='Gbps'||unit==='GB')s=s.replace(/(\d)\s*기가(?![바비])/g,'$1 '+unit);
  if(unit==='GB')s=s.replace(/(\d)\s*테라(?:바이트)?(?!비트)/g,'$1 TB');
@@ -115,8 +115,15 @@ function parseBody(key,label,unit,body,source){
  if(!matches.length)return {missing:true, requirements:result};
  const m=matches[0], value=quantity(m[1],m[2]??'',unit), op=operator(rest);
  if(value===null||op===null||matches.length>1||/[-−]\s*\d/.test(rest))return {requirements:[...result,unknown(source,'수치·단위·범위 또는 비교 조건이 모호합니다. 한 항목에 한 수치 조건으로 정리하세요.',true)]};
+ // Never compare the leading digit of a partially decoded word (e.g. 3천만대).
+ const afterNumber=rest.slice(m.index+m[0].length);
+ if(/^[십백천만억]/.test(afterNumber)||
+    (key==='concurrent_connections'&&(/^\s*명/.test(afterNumber)||/접속\s*자|사용자|동접자|동시\s*이용자/.test(source)))){
+  return {requirements:[...result,unknown(source,'수량 단위를 확인하세요. 사용자 수와 동시 연결 수는 구분합니다.',true)]};
+ }
  const attachedUnit=/^[a-z]/i.test(rest.slice(m.index+m[0].length))&&!/^(?:rps|cps|tps|cc|entry|entries|ports?)\b/i.test(rest.slice(m.index+m[0].length));
  rest=maskAt(rest,m.index,m.index+m[0].length);
+ if(key==='concurrent_connections')rest=rest.replace(/^\s*(?:개|건|세션|커넥션|연결)(?=\s|$|이상|이하|미만|초과)/,' ');
  if(key==='gslb_rps'||key==='dns_qps')rest=rest.replace(/\bqps\b/ig,' ');
  // Unit suffixes following K/M (e.g. 7K TPS) are syntax, not another condition.
  const req=metric(key,value,source,{label,unit,operator:op,algorithm,
@@ -136,12 +143,23 @@ function parseLine(line){
  const out=[]; let text=line;
  // BOM optics are not physical appliance ports. Retain their quantities for review.
  text=text.replace(/(?:지빅|gbic|transceiver|트랜시버)\s*(\d+)\s*g\s*[^,;]*?(\d+)\s*개(?:\([^)]*\))?/ig,(s,speed,count)=>{out.push(metric(`optics_${speed}g_count`,Number(count),s,{label:`${speed}G 트랜시버 공급`,unit:'개',note:'BOM 수량·장비별/전체 수량·정품·호환성 확인 필요'}));return ' ';});
- const ports=/(?<![a-z0-9])(\d+(?:\s*(?:g|기가)?\s*\/\s*\d+)*\s*(?:g(?:bps|e)?|기가))\s*((?:(?:qsfp28|qsfp\+|sfp28|sfp\+|qsfp|sfp|copper|utp|rj[- ]?45|광|데이터|base[- ]?t)\s*)*)(\d+|한|두|세|네)\s*(?:ports?\b|포트|개)(?:\s*(이상|이하|초과|미만))?/ig;
- text=text.replace(ports,(s,speeds,medium,count)=>{
+ // Match both a count before the interface (4 x 10G SFP+) and a count after it.
+ // A bare multiplication without a port medium can also describe bandwidth.
+ const speedSpec=String.raw`\d+(?:\s*(?:g(?:be|e)?|기가)?\s*\/\s*\d+)*\s*(?:g(?:bps|be|e)?|기가)`;
+ const mediumSpec=String.raw`(?:qsfp28|qsfp\+|sfp28|sfp\+|qsfp|sfp|copper|utp|rj[- ]?45|광|데이터|base[- ]?t)\s*`;
+ const portUnit=String.raw`(?:ports?\b|포트|개|ea\b)`;
+ const prefix=String.raw`(?:최소\s*|최대\s*)?(\d+)\s*[x×*]\s*(${speedSpec})\s*((?:${mediumSpec})+)${portUnit}?`;
+ const suffix=String.raw`(${speedSpec})\s*((?:${mediumSpec})*)(?:포트\s*)?(?:최소|최대|>=|<=|≥|≤|>|<|=)?\s*(?:[x×*]\s*(\d+)(?![\d.])\s*${portUnit}?|(\d+|한|두|세|네)\s*${portUnit})`;
+ const ports=new RegExp(String.raw`(?<![a-z0-9.])(?:${prefix}|${suffix})(?:\s*(?:이상|이하|초과|미만))?`,'ig');
+ text=text.replace(ports,(raw,first,speedA,mediumA,speedB,mediumB,times,last)=>{
+  const speeds=speedA??speedB, medium=mediumA??mediumB;
+  if(!medium&&times)return raw;
+  const count=first??times??last,s=raw.trim(),op=operator(s);
+  if(!op){out.push(unknown(s,'포트 수의 비교 조건을 확인하세요.',true));return ' ';}
   const all=[...speeds.matchAll(/\d+/g)].map(m=>Number(m[0])), speed=Math.max(...all), copper=/copper|utp|rj|base/i.test(medium);
   const key=(copper?{1:'copper_1g_ports',10:'copper_10g_ports'}:{1:'sfp_1g_ports',10:'sfp_plus_10g_ports',25:'sfp28_25g_ports',40:'qsfp_40g_ports',100:'qsfp28_100g_ports'})[speed];
   if(!key)out.push(unknown(s,'등록되지 않은 포트 속도/매체입니다.'));
-  else {out.push(metric(key,({한:1,두:2,세:3,네:4})[count]??Number(count),s,{operator:operator(s)??'>=',note:'물리 포트 동시 할당 기준. 트랜시버·속도 모드와 호환성은 별도 확인.'}));if(all.length>1)out.push(unknown(s,'최고 속도의 포트 수를 비교합니다. 나머지 속도 모드와 매체 호환성은 별도 확인하세요.',false));}
+  else {out.push(metric(key,({한:1,두:2,세:3,네:4})[count]??Number(count),s,{operator:op,portSpeeds:all,note:'물리 포트 동시 할당 기준. 트랜시버·속도 모드와 호환성은 별도 확인.'}));if(all.length>1)out.push(unknown(s,'최고 속도의 포트 수를 비교합니다. 나머지 속도 모드와 매체 호환성은 별도 확인하세요.',false));}
   return ' ';
  });
  for(const [key,label,rx] of FEATURES){rx.lastIndex=0;const ms=[...line.matchAll(rx)];if(ms.length){out.push({key,label,kind:'boolean',value:true,unit:'',operator:'=',source:line,note:'라이선스·구성·공식 지원 근거 확인 필요'});for(const m of ms)text=text.replace(m[0],' ');}}
@@ -153,7 +171,7 @@ function parseLine(line){
   // A trailing CPS after a number is a unit, not another metric heading.
   const previous=spans.at(-1);
   if(h.key==='dns_qps'&&/^qps$/i.test(text.slice(h.start,h.end))&&['gslb_rps','dns_qps'].includes(previous?.key)&&/\d[\d,.]*\s*[km만억]?\s*$/i.test(text.slice(previous.end,h.start)))continue;
-  if(h.key==='l4_cps'&&/^cps$/i.test(text.slice(h.start,h.end))&&previous?.key.endsWith('_cps')&&/\d[\d,.]*\s*[km]?\s*$/i.test(text.slice(previous.end,h.start))&&!/^\s*\d/.test(text.slice(h.end)))continue;
+  if(h.key==='l4_cps'&&/^cps$/i.test(text.slice(h.start,h.end))&&previous?.key.endsWith('_cps')&&/\d[\d,.]*\s*[km천백십만억]*\s*$/i.test(text.slice(previous.end,h.start))&&!/^\s*\d/.test(text.slice(h.end)))continue;
   spans.push(h);
  }
  if(!spans.length){if(scrub(text))out.push(unknown(line,undefined,/\d/.test(text)));return {out,pending:null};}
@@ -167,9 +185,9 @@ function parseLine(line){
  }
  return {out,pending};
 }
-function pairHeader(line){if(/cpu\s*\/\s*memory/i.test(line))return 'cpu';if(/l4\s*\/\s*l7\s*throughput/i.test(line))return 'throughput';return null;}
+function pairHeader(line){if(/cpu\s*\/\s*memory/i.test(line))return 'cpu';if(/l4\s*\/\s*l7\s*(?:throughput|처리량|(?=[:：]?\s*\d+(?:\.\d+)?\s*g(?:bps)?\s*\/))/i.test(line))return 'throughput';return null;}
 function parsePair(line,kind){
- const tail=line.replace(/cpu\s*\/\s*memory|l4\s*\/\s*l7\s*throughput|요구규격\s*[:：]?/ig,'');
+ const tail=line.replace(/cpu\s*\/\s*memory|l4\s*\/\s*l7\s*(?:throughput|처리량|(?=[:：]?\s*\d+(?:\.\d+)?\s*g(?:bps)?\s*\/))|요구규격\s*[:：]?/ig,'');
  const parts=tail.split('/');if(parts.length!==2)return null;
  const fields=kind==='cpu'?['cpu_cores','memory_gb']:['l4_gbps','l7_gbps'];const out=[];const sharedOperator=operator(tail);
  for(let i=0;i<2;i++){let key=fields[i],def=LABELS[key],r=parseBody(key,def.label,def.unit,parts[i],line);if(r.missing)return null;

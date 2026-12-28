@@ -97,7 +97,9 @@ test('missing or unparseable numeric requirements stay in the comparison',()=>{
  }
 });
 test('unknown model numbers are not replaced with zero or silently ignored',()=>{
- const result=evaluateModel(models.find(m=>m.model==='F5 r2800'),parseRequirements('L4 RPS 850000 이상'));
+ const model=models.find(m=>m.model==='F5 r2800');
+ assert.equal(model.metrics.l4_rps,1800000);
+ const result=evaluateModel({...model,metrics:{...model.metrics,l4_rps:null}},parseRequirements('L4 RPS 850000 이상'));
  assert.equal(result.numericCandidate,false);assert.equal(result.checks[0].actual,null);assert.equal(result.unknown,1);
 });
 test('unspecified DNS and ECDSA conditions allow provisional numbers but explicit mismatches do not',()=>{

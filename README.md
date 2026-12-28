@@ -1,5 +1,9 @@
 # F5 스펙 매칭 추천 웹
 
+[**F5 rSeries 장비 선정 바로가기**](https://raonl.github.io/RFQ/) · [GitHub Pages 버전 사용법과 판정 기준](README_STATIC.md)
+
+GitHub Pages는 브라우저에서 동작하는 정적 버전입니다. 아래 내용은 기존 Flask 버전에 해당합니다.
+
 고객이 F5 장비 견적 요청 시 전달한 요구 스펙을 입력하면, 사전에 등록된 F5 rSeries 장비 스펙과 자동 비교하여 가장 적합한 모델을 추천하는 Flask 웹앱입니다.
 
 ## 현재 기능

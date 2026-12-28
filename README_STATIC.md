@@ -7,7 +7,14 @@
 - 기존 `app.py`, `rfq_parser.py`, `matching.py`, `templates/`는 롤백 참고용으로 보존합니다. **그 Python 로직이 수정된 것은 아닙니다.** Static Site는 `site/*.mjs`만 사용합니다.
 - 기존 `data/reference_data.json`을 그대로 읽습니다. 사양 전체를 새 공식 문서와 재검증한 데이터 교체 작업이 아닙니다.
 - 기존 Web Service의 `render.yaml`을 덮어쓰지 않습니다. 새 Static Site 예시는 `render-static.yaml`입니다.
-- 정적 버전은 `main`에 반영되어 있습니다. Render 배포는 사용자가 별도로 수행합니다.
+- [GitHub Pages에서 열기](https://raonl.github.io/RFQ/) · `main` 반영 시 `.github/workflows/pages.yml`이 Node 테스트와 빌드를 실행하고 `dist`만 배포합니다. Render 설정은 기존 서비스를 위한 별도 옵션입니다.
+
+## 2026-12-28 검토
+
+- [F5 rSeries Appliance 데이터시트](https://www.f5.com/content/dam/f5/corp/global/pdf/products/f5-application-delivery-controller-system-rseries-data-sheet.pdf)의 Specifications 표를 기준으로 등록 13종의 L4 HTTP RPS, ECDHE-ECDSA P-256 TPS, SSL Bulk와 SSD 용량을 보완했습니다. RAID 1은 디스크 한 개의 명목 용량으로 비교합니다. 성능은 LTM 단독 기준입니다. DNS Express 참고값과 경쟁사 수치는 재검증 범위에서 제외했습니다.
+- [포트 조합](https://clouddocs.f5.com/training/community/rseries-training/html/rseries_networking.html)에 따라 r2000·r4000의 4×25G와 RJ45 동시 요구는 미충족으로 처리합니다. 여러 속도 지원만 요구한 경우 실사용 속도와 매체를 별도로 확인합니다.
+- 예시에서 외부망·내부망을 선택하고 수치 추출 후 비교하면 r10600과 r4600을 각각 확인할 수 있습니다. 수량이 여러 대여도 장비당 요구 성능을 비교합니다.
+- PDF와 Excel은 파일을 선택했을 때에만 외부 라이브러리를 다운로드합니다. 브라우저에서 입력 원문을 포함한 JSON을 저장할 수 있으므로 공유 전 민감한 내용을 삭제하세요.
 
 ## 1. 기존 저장소에 파일 추가
 
