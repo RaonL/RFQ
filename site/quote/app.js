@@ -21,12 +21,15 @@
   const byBundle=b=>({...structuredClone(b),ha:b.lines.every(l=>l.qty===1)?'one':'custom'});
   let bundles=[], index=0, state, result, dirty=false;
   let catalog=seed?.catalog||[], effective=seed?.effective||'';
-  let skuIndex;
+  let skuIndex,finder;
   const findSKU=sku=>skuIndex.get(sku.trim().toUpperCase());
   const labelPrice=x=>x.rate!=null ? '정가의 '+x.rate+'%' : x.list==null ? '가격 확인 필요' : '$'+nf(x.list,2);
   const typeOf=x=>x.rate!=null||/-SVC-/.test(x.sku)?'service':/-UPG-(AC|DC)-/.test(x.sku)?'power':/-ADD-/.test(x.sku)?'license':'other';
   function showBook(){
-    skuIndex=new Map(catalog.map(x=>[x.sku.toUpperCase(),x]));
+    const products=catalog.length?catalog:window.publicModels;
+    finder=window.createProductFinder(products);
+    $('families').innerHTML=['LTM','DNS','APM','WAF','AFM','SSLO','XC','NGINX'].filter(key=>finder(key).length).map(key=>'<button data-term="'+key+'">'+key+'</button>').join('');
+    skuIndex=new Map(products.map(x=>[x.sku.toUpperCase(),x]));
     const loaded=catalog.length>0;
     $('searchBook').hidden=$('compareBook').hidden=!loaded;
     $('openBook').textContent=loaded?'가격표 교체':'가격표 불러오기';
@@ -34,6 +37,143 @@
     $('bookTitle').textContent='APAC 가격표 · '+nf(catalog.length)+'개 SKU';
     $('bookInfo').textContent=effective+' 적용 · USD 정가 기준 · 할인율은 거래 조건에 맞게 입력하세요.';
   }
+  // The main search, row editor and expanded catalogue share one selection path.
+  const destination = target=>{
+    if(target!=null)return target;
+    const rows=current().lines;
+    const available=rows.findIndex(row=>!row.sku.trim()&&row.list==null&&row.rate==null);
+    return available<0?rows.length:available;
+  };
+  const isBlocked = (item,j)=>j>=100 || (!j&&item.rate!=null);
+  function choose(x,target=null,typing=false) {
+    const p=current(),j=destination(target);
+    if(isBlocked(x,j))return;
+    const old=p.lines[j],same=old && findSKU(old.sku)===x;
+    if(!typing && old?.sku && !same && !confirm('선택한 품목으로 이 행을 교체하고 할인율을 비울까요? 다른 행의 구성과 요율 연동도 확인하세요.'))return;
+    if(x.rate!=null && !confirm('기준 품목 '+(p.lines[0].sku||'미입력')+'의 정가에 '+x.rate+'%를 적용할까요? 요율의 적용 대상을 확인하세요.'))return;
+    const manual=!catalog.length;
+    const line={kind:j===0?'hw':typeOf(x),sku:x.sku,desc:x.desc,qty:old?.qty||p.lines[0].qty||1,
+      list:same&&manual?old.list:x.list,rate:x.rate,dc:same?old.dc:null};
+    if(j===0){
+      p.model='';
+      const template=bundles.find(b=>b.lines[0].sku===x.sku);
+      if(template)for(const k of ['model','edition','ccu','sessions','swg'])p[k]=template[k];
+      if(!p.name||['새 구성','기본 구성','가져온 구성'].includes(p.name)||/^r\d+(?:-D[FS])?$/i.test(p.name)||p.name===old?.sku||p.autoName)
+        {p.name=template?.name||x.sku;p.autoName=true;}
+    }
+    p.lines[j]=line;
+    if($('popup').open)$('popup').close();
+    $('quick').value='';closeResults();changed(true);
+    $('grid').querySelector('[data-row="'+j+'"].'+(line.list==null&&line.rate==null?'list':'dc')).focus();
+  }
+  function ranked(query,group=''){
+    const selected=current().lines[0];
+    const model=selected.model||current().model||selected.desc.match(/\br\d{4,5}(?:-D[FS])?\b/i)?.[0]||current().name;
+    return finder(query,model,group);
+  }
+  let activeBox=null, visible=[], cursor=-1, selectedKind='',limit=40;
+  function closeResults() {
+    if(activeBox){
+      activeBox.setAttribute('aria-expanded','false');
+      activeBox.removeAttribute('aria-activedescendant');
+    }
+    activeBox=null;visible=[];cursor=-1;
+    $('rowResults').hidden=$('quickResults').hidden=true;
+  }
+  function placeRow(){
+    if(!activeBox||activeBox===$('quick'))return;
+    if(!activeBox.isConnected)return closeResults();
+    const bounds=activeBox.getBoundingClientRect(),pop=$('rowResults');
+    const width=Math.min(window.innerWidth-22,660),height=window.innerHeight;
+    if(bounds.bottom<0||bounds.top>height)return closeResults();
+    const below=height-bounds.bottom-10,above=bounds.top-10;
+    const up=below<260&&above>below;
+    pop.style.width=width+'px';
+    pop.style.left=Math.max(10,Math.min(bounds.left,window.innerWidth-width-10))+'px';
+    $('rowList').style.maxHeight=Math.max(70,Math.min(305,(up?above:below)-55))+'px';
+    pop.style.top=(up?Math.max(4,bounds.top-pop.offsetHeight-5):bounds.bottom+5)+'px';
+  }
+  function suggest(input,reset=true){
+    const query=input.value.trim();
+    if(!query)return closeResults();
+    if(reset){selectedKind='';limit=40;}
+    const main=input===$('quick'),prefix=main?'quick':'row';
+    const target=main?null:Number(input.dataset.row);
+    const j=destination(target);
+    if(activeBox!==input)closeResults();
+    activeBox=input;cursor=-1;
+    input.removeAttribute('aria-activedescendant');input.setAttribute('aria-expanded','true');
+    const hits=ranked(query);
+    if(main){
+      const counts=new Map([['',hits.length]]);
+      for(const h of hits)counts.set(h.kind,1+(counts.get(h.kind)||0));
+      $('quickFilters').innerHTML=hits.length?[...counts].map(([name,n])=>'<button data-filter="'+esc(name)+'" aria-pressed="'+(selectedKind===name)+'">'+(name||'전체')+' '+nf(n)+'</button>').join(''):'';
+    }
+    const matches=selectedKind?hits.filter(x=>x.kind===selectedKind):hits;
+    visible=matches.slice(0,main?limit:40);
+    const list=$(prefix+'List');
+    list.innerHTML=visible.map(({item:x,kind},i)=>{
+      const blocked=isBlocked(x,j);
+      const action=blocked?(j>=100?'수량 제한':'기준 품목 필요'):!j?'기준 품목 선택':main?'품목 추가':'선택';
+      return '<div role="option" id="'+prefix+'Opt'+i+'" aria-selected="false" aria-disabled="'+blocked+'" data-result="'+i+'"><div><strong>'+esc(x.sku)+'</strong><small>'+esc(kind)+'</small><div>'+esc(x.desc)+'</div></div><span>'+esc(catalog.length?labelPrice(x):'정가 직접 입력')+'</span><b>'+action+'</b></div>';
+    }).join('');
+    $(prefix+'Status').textContent=matches.length?(nf(matches.length)+'개 중 '+nf(visible.length)+'개 표시 · ↑↓ 이동 · Enter 선택'+(!main && matches.length>visible.length?' · 모델명으로 좁혀 보세요.':'')):
+      (catalog.length?'일치하는 제품이 없습니다. 모델명이나 제품 코드를 확인하세요.':'공개 목록에 없습니다. 다른 제품은 가격표를 불러와 검색하세요.');
+    $('moreResults').hidden=!main||visible.length>=matches.length;
+    $(prefix+'Results').hidden=false;
+    if(reset)list.scrollTop=0;
+    if(!main)placeRow();
+  }
+  function selectResult(i){
+    const hit=visible[i];if(!hit||!activeBox)return;
+    const main=activeBox===$('quick');
+    choose(hit.item,main?null:Number(activeBox.dataset.row),!main);
+  }
+  function navigate(event){
+    if(event.isComposing||event.keyCode===229)return;
+    if(event.key==='Escape'){event.preventDefault();closeResults();return;}
+    if(event.key==='Tab'){closeResults();return;}
+    if(!['ArrowDown','ArrowUp','Enter'].includes(event.key))return;
+    if(!activeBox && event.key!=='Enter')suggest(event.target);
+    if(!activeBox||activeBox!==event.target||!visible.length)return;
+    event.preventDefault();
+    if(event.key==='Enter'){selectResult(cursor===-1?0:cursor);return;}
+    const list=activeBox===$('quick')?$('quickList'):$('rowList');
+    const next=event.key==='ArrowDown'?1:-1;
+    if(cursor>=0)list.children[cursor].setAttribute('aria-selected','false');
+    cursor=cursor<0?(next===1?0:visible.length-1):(cursor+next+visible.length)%visible.length;
+    const option=list.children[cursor];
+    option.setAttribute('aria-selected','true');
+    activeBox.setAttribute('aria-activedescendant',option.id);
+    option.scrollIntoView({block:'nearest'});
+  }
+  for(const box of [$('quickList'),$('rowList')]){
+    box.onclick=e=>{
+      const node=e.target.closest('[data-result]');
+      if(node)selectResult(Number(node.dataset.result));
+    };
+    box.onmousedown=e=>{if(e.target.closest('[data-result]'))e.preventDefault();};
+  }
+  $('quick').oninput=e=>suggest(e.target);
+  $('quick').onkeydown=navigate;
+  $('quick').onfocus=e=>{if(e.target.value)suggest(e.target);};
+  $('quickFilters').onclick=e=>{
+    if(e.target.hasAttribute('data-filter')){
+      selectedKind=e.target.dataset.filter;limit=40;
+      suggest($('quick'),false);$('quickList').scrollTop=0;
+    }
+  };
+  $('moreResults').onclick=()=>{limit+=60;suggest($('quick'),false);};
+  $('families').onclick=e=>{
+    if(!e.target.dataset.term)return;
+    const box=$('quick');box.value=e.target.dataset.term;box.focus();box.select();suggest(box);
+  };
+  $('grid').onkeydown=e=>{if(e.target.dataset.key==='sku')navigate(e);};
+  document.addEventListener('pointerdown',e=>{
+    if(activeBox && activeBox!==e.target && !e.target.closest('.quickPanel,#rowResults'))closeResults();
+  });
+  document.addEventListener('scroll',placeRow,true);
+  window.addEventListener('resize',placeRow);
   function lookup(target=null) {
     const p=current(),groups=[...new Set(catalog.map(x=>x.group))];
     popup('SKU 검색', '<p>제품 코드, 모델명, 영문 설명으로 찾으세요. 품목 간 호환성, 계약 기간과 과금 단위는 별도로 확인하세요.</p>'+
@@ -42,33 +182,19 @@
     const query=$('q');
     query.value=target==null?'':p.lines[target].sku;
     function search(){
-      const words=query.value.trim().toLowerCase().split(/\s+/).filter(Boolean),g=$('category').value;
-      const hits=catalog.filter(x=>(!g||x.group===g)&&words.every(w=>(x.sku+' '+x.desc+' '+x.sub).toLowerCase().includes(w)));
+      const hits=ranked(query.value,$('category').value).map(x=>x.item);
       const limit=60;
       $('matches').textContent=nf(hits.length)+'개 일치'+(hits.length>limit?' · 처음 '+limit+'개 표시, 검색어를 추가하면 범위를 좁힐 수 있습니다.':'');
       $('hits').innerHTML=hits.slice(0,limit).map((x,i)=>{
-        const replace=target!=null?target===0:!p.lines[0].sku.trim() && p.lines[0].list==null;
-        const disabled=(replace&&x.rate!=null)||(target==null && !replace&&p.lines.length>=100);
+        const replace=destination(target)===0;
+        const disabled=isBlocked(x,destination(target));
         const action=replace?'기준 품목 선택':target==null?'품목 추가':'행 교체';
         return '<div class="hit"><div><b>'+esc(x.sku)+'</b><small>할인 분류 '+esc(x.category)+'</small><div>'+esc(x.desc)+'</div></div><strong>'+esc(labelPrice(x))+'</strong><button data-pick="'+i+'" '+(disabled?'disabled':'')+'>'+(disabled&&replace?'기준 품목 필요':action)+'</button></div>';
       }).join('');
       $('hits').scrollTop=0;
       $('hits').onclick=e=>{
         if(!e.target.hasAttribute('data-pick'))return;
-        const x=hits[+e.target.dataset.pick];
-        const j=target!=null?target:!p.lines[0].sku.trim() && p.lines[0].list==null ? 0:p.lines.length;
-        const old=p.lines[j],same=old && findSKU(old.sku)===x;
-        if(old?.sku && !same && !confirm('선택한 품목으로 이 행을 교체하고 할인율을 비울까요? 다른 행의 구성과 요율 연동도 확인하세요.'))return;
-        if(x.rate!=null && !confirm('기준 품목 '+(p.lines[0].sku||'미입력')+'의 정가에 '+x.rate+'%를 적용할까요? 요율의 적용 대상을 확인하세요.'))return;
-        const line={kind:j===0?'hw':typeOf(x),sku:x.sku,desc:x.desc,qty:old?.qty||p.lines[0].qty||1,list:x.list,rate:x.rate,dc:same?old.dc:null};
-        if(j===0&&!same){
-          p.model='';const template=bundles.find(b=>b.lines[0].sku===x.sku);
-          if(template)for(const k of ['model','edition','ccu','sessions','swg'])p[k]=template[k];
-          if(!p.name||['새 구성','기본 구성'].includes(p.name)||p.name===old?.sku)p.name=template?.name||x.sku;
-        }
-        p.lines[j]=line;
-        $('popup').close();changed(true);
-        $('grid').querySelector('[data-row="'+j+'"].'+(x.list==null&&x.rate==null?'list':'dc')).focus();
+        choose(hits[+e.target.dataset.pick],target);
       };
     }
     query.oninput=$('category').onchange=search;search();query.select();
@@ -102,8 +228,8 @@
   if(seed) {
     $('back').hidden=true;
     document.title='F5 견적 구성 | 내부용';
-    $('mode').textContent='내부용 · APM 표준 구성 '+seed.bundles.length+'종을 담고 있습니다. 이 파일은 외부에 공유하지 마세요.';
-    state=fromWorkbook(seed);
+    $('mode').textContent='내부용 · SKU와 매입 조건이 포함된 파일입니다. 외부에 공유하지 마세요.';
+    state=fromWorkbook(seed);state.title='';state.plans=[blank('기본 구성')];
   } else {
     const m=location.hash.slice(1).match(/^r\d{4,5}(?:-(?:DF|DS))?$/i)?.[0];
     state={title:'',client:'',fx:null,fee:null,margin:null,step:1000,plans:[blank(m||'기본 구성')]};
@@ -124,6 +250,7 @@
   }
   $('close').onclick=()=>$('popup').close();
   function draw() {
+    closeResults();
     const p=current();
     for(const id of ['client','title','fx','fee','margin','step'])$(id).value=state[id]??'';
     $('name').value=p.name;
@@ -138,11 +265,11 @@
     const cols=[['품목 / SKU','제품 설명'],['수량','Qty'],['정가','USD'],['할인율','D/C %'],['매입단가','Net USD'],['매입합계','Total USD'],['환산단가','원'],['제안단가','원'],['제안금액','원'],['','']];
     const head=cols.map(([k,v])=>'<th>'+k+'<small>'+v+'</small></th>').join('');
     const body=p.lines.map((line,i)=>{
-      const field=(k,label,hint='',max=20)=>'<input data-row="'+i+'" data-key="'+k+'" class="'+k+'" maxlength="'+max+'" aria-label="'+(i+1)+'행 '+label+'" placeholder="'+hint+'" '+(['sku','desc'].includes(k)?'':'inputmode="decimal"')+' value="'+esc(line[k])+'">';
+      const field=(k,label,hint='',max=20)=>'<input '+(k==='sku'?'role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rowList" spellcheck="false" autocomplete="off"':'')+' data-row="'+i+'" data-key="'+k+'" class="'+k+'" maxlength="'+max+'" aria-label="'+(i+1)+'행 '+label+'" placeholder="'+hint+'" '+(['sku','desc'].includes(k)?'':'inputmode="decimal"')+' value="'+esc(line[k])+'">';
       const service=line.kind==='service';
       const linked=service && line.rate!=null;
       const calc=k=>'<span id="'+k+i+'">—</span>';
-      let product='<div class="product"><span>'+kinds[line.kind]+'</span>'+field('sku','제품 코드','SKU 입력',100)+(catalog.length?'<button data-find="'+i+'" aria-label="'+(i+1)+'행 SKU 검색">검색</button>':'')+'</div>'+field('desc','제품 설명','제품 설명 입력',1000);
+      let product='<div class="product"><span>'+kinds[line.kind]+'</span>'+field('sku','제품 코드','LTM, DNS 또는 SKU',100)+(catalog.length?'<button data-find="'+i+'" aria-label="'+(i+1)+'행 SKU 검색">검색</button>':'')+'</div>'+field('desc','제품 설명','제품 설명 입력',1000);
       if(service)product+='<div class="service"><label class="flex"><input type="checkbox" data-link="'+i+'" '+(linked?'checked':'')+'>기준 품목 정가 연동</label>'+(linked?field('rate','유지보수 요율')+' %':'')+'</div>';
       const cells=[product,field('qty','수량'),linked?calc('list'):field('list','정가','USD'),field('dc','할인율','%'),...['net','total','krw','unit','amount'].map(calc),
         i?'<button class="delete" data-del="'+i+'" aria-label="'+(i+1)+'행 삭제">×</button>':''];
@@ -164,7 +291,7 @@
     $('notice').className=missing?'':'error';
     $('tabs').innerHTML=result.plans.map((q,i)=>'<button data-plan="'+i+'" aria-pressed="'+(index===i)+'">'+letter(i)+' · '+esc(q.name)+'<span>'+price(q)+'</span></button>').join('');
     const cap=n=>n==null?'미기재':nf(n);
-    $('capacity').innerHTML=(p.model?'<strong>'+esc(p.model)+' · 1대 기준</strong><span>'+esc(p.edition)+' CCU　'+cap(p.ccu)+'</span><span>Max Access Sessions　'+cap(p.sessions)+'</span><span>Max SWG　'+cap(p.swg)+'</span>':'<span>SKU와 품목별 정가, 할인율을 입력하세요. 할인 없는 품목은 0%로 입력합니다.</span>')+
+    $('capacity').innerHTML=(p.model?'<strong>'+esc(p.model)+' · 1대 기준</strong><span>'+esc(p.edition)+' CCU　'+cap(p.ccu)+'</span><span>Max Access Sessions　'+cap(p.sessions)+'</span><span>Max SWG　'+cap(p.swg)+'</span>':'<span>제품 코드 칸에서도 제품명으로 검색할 수 있습니다. 할인 없는 품목은 0%로 입력하세요.</span>')+
       (p.ha==='as'||p.ha==='aa'?'<strong>이중화 · CCU와 세션은 단순 합산하지 않습니다.</strong>':'');
     p.lines.forEach((l,i)=>{
       for(const k of ['list','net','total','krw','unit','amount'])if($(k+i))$(k+i).textContent=nf(l[k],['list','net','total'].includes(k)?2:0);
@@ -188,7 +315,7 @@
   for(const id of ['client','title','fx','fee','margin','name','step']){
     $(id).oninput=e=>{
       const s=e.target.value;
-      if(id==='name')current().name=s;
+      if(id==='name'){current().name=s;current().autoName=false;}
       else state[id]=['client','title'].includes(id)?s:num(s);
       changed();
     };
@@ -203,7 +330,7 @@
     if(!e.target.value)return;
     const b=bundles[Number(e.target.value)],p=current();
     if(p.lines.some(l=>l.sku||l.list!=null)&&!confirm('현재 안의 품목을 선택한 표준 구성으로 교체할까요? 다른 구성안은 유지됩니다.'))return draw();
-    const q=byBundle(b);
+    const q=byBundle(b);q.autoName=true;
     if(['as','aa'].includes(p.ha)){
       q.ha=p.ha;
       for(const l of q.lines)l.qty=2;
@@ -223,19 +350,20 @@
     const {row,key}=e.target.dataset;
     if(!key)return;
     const p=current(),l=p.lines[Number(row)];
-    if(key==='sku'&&catalog.length && findSKU(l.sku) && l.sku!==e.target.value){
+    if(key==='sku' && findSKU(l.sku) && l.sku!==e.target.value){
       const pos=e.target.selectionStart;
       l.list=null;l.dc=null;l.rate=null;l.desc='';l.sku=e.target.value;
       if(+row===0)p.model='';
       changed(true);
       const box=$('grid').querySelector('[data-row="'+row+'"].sku');
-      box.focus();box.setSelectionRange(pos,pos);return;
+      box.focus();box.setSelectionRange(pos,pos);suggest(box);return;
     }
     l[key]=['sku','desc'].includes(key)?e.target.value:num(e.target.value);
     if(key==='rate' && l.rate==null)l.rate='';
     if(key==='qty' && Number(row)===0){p.ha='custom';$('ha').value='custom';}
     if(key==='sku' && Number(row)===0){p.model='';$('template').value='';}
     changed();
+    if(key==='sku')suggest(e.target);
   };
   $('grid').onchange=e=>{
     const k=e.target.dataset.link;
@@ -247,6 +375,7 @@
     if(e.target.checked)$('grid').querySelector('[data-row="'+k+'"].rate').focus();
   };
   $('grid').onclick=e=>{
+    if(e.target.dataset.key==='sku' && !activeBox && e.target.value && !findSKU(e.target.value))suggest(e.target);
     if(e.target.hasAttribute('data-find'))return lookup(+e.target.dataset.find);
     if(e.target.dataset.del) {current().lines.splice(Number(e.target.dataset.del),1);changed(true);}
   };
