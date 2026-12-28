@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseRequirements} from '../site/parser.mjs';
-import {normalizeModel,evaluateModel,reportText} from '../site/matching.mjs';
+import {normalizeModel,evaluateModel,registeredValue,reportText} from '../site/matching.mjs';
 
 const compact=series=>normalizeModel({model:'Example',series,specs:{'인터페이스':'4x 25G/10G/1G SFP28, 4x 10G/1G Copper'}});
 const run=(input,model=compact('R2000'))=>evaluateModel(model,parseRequirements(input));
@@ -26,6 +26,7 @@ test('compact profile rejects 25G with RJ45 when more than two optical ports are
    const result=run(input,model);
    assert.equal(result.numericCandidate,false,input);
    assert.equal(result.checks.at(-1).key,'physical_ports');
+   assert.equal(registeredValue(result.checks.at(-1)),'동시 할당 불가');
    assert.match(report(result),/RJ45/);
   }
  }

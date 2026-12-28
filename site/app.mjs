@@ -98,6 +98,7 @@ function renderDraft(){
 }
 function badge(status){return el('span',status==='pass'?'수치상 충족':status==='fail'?'미충족':'확인 필요','badge '+status);}
 function requiredValue(check){
+ if(check.key==='physical_ports')return '모든 포트 동시 사용';
  const operator=check.kind==='numeric'?({'<=':'≤','>=':'≥'}[check.operator]??check.operator??''):'';
  return `${operator} ${formatNumber(check.value,check.unit)}`.trim();
 }
@@ -393,6 +394,7 @@ function renderGroupResult(group,evaluations,update=null){
   checks.id='result-checks-'+state.groups.indexOf(group);
   const {stats,heading}=createCheckFilters(card,best,checks);
   overview.append(stats);card.append(overview);
+  if(best.checks.some(c=>c.key==='physical_ports'))card.append(el('p','포트별 수량 외에 모든 포트를 함께 쓸 수 있는지도 한 항목으로 검사했습니다.','hint'));
   const issues=best.checks.filter(c=>c.status!=='pass'||c.conditionPending);
   if(issues.length||best.reviewRequirements.length){
     const summary=el('section',undefined,'review-flags');
