@@ -391,15 +391,13 @@ function showDevice(model,context){
  stage.tabIndex=0;stage.setAttribute('role','region');stage.setAttribute('aria-label',model.model+' 전면 사진');
  bar.append(full,hardwareLink(model));stage.append(image);
  body.replaceChildren(bar,stage,portSummary(model),specStrip(model));
- if(model.series!=='R12000'){
-  const ports=el('details',undefined,'port-map'),map=el('img');
-  map.alt=family+' 포트 및 전면 구성 안내';
-  map.addEventListener('error',()=>map.replaceWith(el('p','포트 안내도를 불러올 수 없습니다.','hint')),{once:true});
-  ports.append(el('summary','전면 포트 위치와 명칭 보기'),map);
-  ports.addEventListener('toggle',()=>{
-   if(ports.open&&!map.hasAttribute('src'))map.src='./platforms/'+model.series.toLowerCase()+'-front-view.png';
-  });body.append(ports);
- }
+ const ports=el('details',undefined,'port-map'),map=el('img');
+ map.alt=family+' 포트 및 전면 구성 안내';
+ map.addEventListener('error',()=>map.replaceWith(el('p','포트 안내도를 불러올 수 없습니다.','hint')),{once:true});
+ map.loading='lazy';
+ map.src='./platforms/'+model.series.toLowerCase()+'-front-view.png';
+ ports.append(el('summary',model.series==='R12000'?'r10000 · r12000-DS 공통 포트 배치 보기':'전면 포트 위치와 명칭 보기'),map);
+ body.append(ports);
  const source=el('a','F5 rSeries Appliances ↗');
  source.href='https://clouddocs.f5.com/training/community/rseries-training/html/rseries_appliances.html';
  source.rel='noopener noreferrer';source.target='_blank';

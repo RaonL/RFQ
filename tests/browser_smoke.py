@@ -181,12 +181,13 @@ with sync_playwright() as p:
   for i in [0,2,4,7,10]:
    cards.nth(i).locator('button.device-photo').click()
    assert app.locator('#device-view .device-image').evaluate('async img=>{await img.decode();return img.naturalWidth>1000}')
-   if i!=10:
-    app.locator('#device-view summary').click()
-    assert app.locator('#device-view .port-map img').evaluate('async img=>{await img.decode();return img.naturalWidth>1000}')
+   app.locator('#device-view summary').click()
+   port_diagram=app.locator('#device-view .port-map img')
+   port_diagram.wait_for(state='visible')
+   assert port_diagram.evaluate('async img=>{await img.decode();return img.naturalWidth>1000}')
    app.click('#device-close')
   assert not errors,errors
-  checks.append('five viewport widths, all series viewers and four port guides')
+  checks.append('five viewport widths, all series viewers and five port guides')
   browser.close()
 (ART/'browser-results.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'scope':'Offline fixture harness and production build at /RFQ/ using local request interception. External CDN, PDF and XLSX not exercised.'},ensure_ascii=False,indent=2))
 print(json.dumps({'passed':len(checks),'checks':checks},ensure_ascii=False,indent=2))

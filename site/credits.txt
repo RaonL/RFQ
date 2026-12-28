@@ -8,6 +8,7 @@ r4000.png     image3.png
 r5000.png     image2.png
 r10000.png    image1.png
 r12000.png    r12000image1.png
+r12000-front-view.png    r12000image2.png (r10000 / r12000-DS port layout)
 
                                  Apache License
                            Version 2.0, January 2004
