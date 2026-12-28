@@ -502,6 +502,11 @@ function renderGroupResult(group,evaluations,update=null){
   finding.append(stats);
   const note=el('div',undefined,'result-actions');
   note.append(el('p','건수를 눌러 해당 항목만 보기','filter-hint'),hardwareLink(best.model));
+  if(best.numericCandidate){
+   const quote=el('a','이 모델로 견적 작성 ↗','hardware-link quote-link');
+   quote.href='./quote/#'+encodeURIComponent(best.model.model.replace(/^F5 /,''));
+   quote.target='_blank';quote.rel='noopener noreferrer';note.append(quote);
+  }
   finding.append(note);
   const message=best.numericCandidate?
    (eligible.length===1?'수치상 후보는 1개입니다.':eligible.length+'개 후보 중 등록 등급이 가장 낮은 모델입니다.')+

@@ -1,6 +1,6 @@
 import json, os
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parent.parent
 base=ROOT/'dist-fixture'
 ART=ROOT/'test-artifacts'
@@ -188,6 +188,95 @@ with sync_playwright() as p:
    app.click('#device-close')
   assert not errors,errors
   checks.append('five viewport widths, all series viewers and five port guides')
+  # Synthetic data exercises the quote page without using a price list.
+  assert app.locator('nav a[href="./quote/"]').count()==1
+  assert cards.first.locator('a.quote-link').get_attribute('href')=='./quote/#r2600'
+  app.goto('http://127.0.0.1:8765/RFQ/quote/index.html#r2600')
+  assert app.input_value('#name')=='r2600' and app.input_value('.sku')==''
+  assert app.input_value('#fx')==app.input_value('#fee')==app.input_value('#margin')==app.input_value('.list')==app.input_value('.dc')==''
+  assert app.is_disabled('#customer')
+  for selector,value in [('#fx','1,300'),('#fee','3'),('#margin','7'),('.sku','TEST-DEVICE'),('.list','1000'),('.dc','10')]:
+   app.fill(selector,value)
+  assert app.inner_text('#heroPrice')=='1,300,000원'
+  app.select_option('#ha','as')
+  app.click('#insert')
+  app.fill('input.sku[data-row="1"]','TEST-SERVICE')
+  app.check('input[data-link]')
+  app.fill('input.rate','20')
+  app.fill('input.dc[data-row="1"]','25')
+  assert app.inner_text('#heroPrice')=='3,034,000원'
+  app.click('#clone')
+  app.fill('input.list[data-row="0"]','2000')
+  assert app.inner_text('#heroPrice')=='6,066,000원'
+  app.select_option('#scope','all')
+  app.click('#email')
+  assert 'TEST-SERVICE' in app.input_value('#draft') and '할인율' not in app.input_value('#draft')
+  app.click('#close')
+  app.click('#preview')
+  assert app.locator('#body .paper table').count()==2 and '원가' not in app.inner_text('#body')
+  app.click('#close')
+  for width in [320,390,768,1024,1366]:
+   app.set_viewport_size({'width':width,'height':820})
+   assert app.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+  from zipfile import ZipFile, ZIP_DEFLATED
+  import io
+  with app.expect_download() as download:app.click('#customer')
+  with ZipFile(download.value.path()) as book:
+   sheet=book.read('xl/worksheets/sheet1.xml').decode()
+   assert '할인율' not in sheet and '마진' not in sheet and '6066000' in sheet
+  with app.expect_download() as download:app.click('#save')
+  saved=Path(download.value.path()).read_bytes()
+  dialogs=[]
+  def handle_prompt(dialog):
+   dialogs.append((dialog.type,dialog.message))
+   print('Import dialog',dialog.type,dialog.message,flush=True)
+   dialog.accept()
+  app.on('dialog',handle_prompt)
+  app.fill('#margin','97')
+  assert app.is_disabled('#customer')
+  app.set_input_files('#file',{'name':'test.json','mimeType':'application/json','buffer':saved})
+  expect(app.locator('#heroPrice')).to_have_text('3,034,000원')
+  # Tiny generated fixture for the original APM column layout.
+  buf=io.BytesIO()
+  with ZipFile(buf,'w',compression=ZIP_DEFLATED) as book:
+   book.writestr('xl/workbook.xml','<workbook/>')
+   fields={'G3':1300,'J3':0.03,'L3':0.07,'A5':'Product','B5':'Desc.','C5':'Qty','D5':'List Price','E5':'D/C','K5':'Base CCU','L5':'Max CCU','M5':'Max Access Sessions1','N5':'Max SWG','A6':'TEST-R9999-B','B6':'test','C6':1,'D6':1000,'E6':0.1}
+   cells=''.join(f'<c r="{k}" t="inlineStr"><is><t>{v}</t></is></c>' if isinstance(v,str) else f'<c r="{k}"><v>{v}</v></c>' for k,v in fields.items())
+   book.writestr('xl/worksheets/sheet1.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row>'+cells+'</row></sheetData></worksheet>')
+  app.set_input_files('#file',{'name':'test.xlsx','mimeType':'application/octet-stream','buffer':buf.getvalue()})
+  expect(app.locator('#load')).to_be_enabled()
+  expect(app.locator('#name')).to_have_value('r9999 Base')
+  assert app.input_value('#name')=='r9999 Base',(app.input_value('#name'),dialogs,errors)
+  assert app.inner_text('#heroPrice')=='1,300,000원'
+  assert not errors,errors
+  checks.append('empty quote, model hand-off, HA, support, comparison, email, print, customer workbook, JSON restore, local XLSX import')
+  # Import a synthetic two-sheet catalogue, keep the draft unchanged until
+  # the user applies the matched price, and require confirmation for zero.
+  def sheet(rows):
+   def cell(k,v):
+    if isinstance(v,str):return f'<c r="{k}" t="inlineStr"><is><t>{v}</t></is></c>'
+    return f'<c r="{k}"><v>{v}</v></c>'
+   return '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+''.join(
+    '<row>'+''.join(cell(chr(65+j)+str(i),v) for j,v in enumerate(row) if v is not None)+'</row>' for i,row in enumerate(rows,1))+'</sheetData></worksheet>'
+  headers=['Product Name: Product Name','Product Name: Marketing Description','Price List Price','Price List: Currency','Product Name: Percent of Standard List','Product Name: Discount Category','PRE SVC Level 1-3 Currency','PRE SVC Level 1-3','STD SVC Level 1-3 Currency','STD SVC Level 1-3','RMA 4 HR Currency','RMA 4 HR','RMA NBD Currency','RMA NBD','Product Name: Price List Header','Product Name: Price List Sub-Header']
+  demo=[['test','TEST-R9999-B',2000,'Sample'],['Demo option','TEST-OPT',0,'Sample']]
+  buf=io.BytesIO()
+  with ZipFile(buf,'w',compression=ZIP_DEFLATED) as book:
+   book.writestr('xl/workbook.xml','<workbook/>')
+   book.writestr('xl/styles.xml','<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cellXfs><xf numFmtId="0"/></cellXfs></styleSheet>')
+   book.writestr('xl/worksheets/sheet1.xml',sheet([['Demo Price List'],['Effective January 1, 2026'],['USD']]+demo))
+   book.writestr('xl/worksheets/sheet2.xml',sheet([headers]+[[sku,desc,price,'USD',None,cat]+[None]*8+['Devices','Demo'] for desc,sku,price,cat in demo]))
+  app.set_input_files('#file',{'name':'sample-catalog.xlsx','mimeType':'application/octet-stream','buffer':buf.getvalue()})
+  expect(app.locator('#heading')).to_have_text('현재 구성안 정가 대조')
+  assert app.inner_text('#heroPrice')=='1,300,000원'
+  app.click('#buttons button.primary')
+  expect(app.locator('#heroPrice')).to_have_text('2,600,000원')
+  app.click('#searchBook');app.fill('#q','TEST-OPT')
+  expect(app.locator('#hits')).to_contain_text('가격 확인 필요')
+  app.click('#hits button')
+  assert app.input_value('.list[data-row="1"]')=='' and app.is_disabled('#customer')
+  assert not errors,errors
+  checks.append('price list cross-check, opt-in refresh, SKU search and pending prices')
   browser.close()
 (ART/'browser-results.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'scope':'Offline fixture harness and production build at /RFQ/ using local request interception. External CDN, PDF and XLSX not exercised.'},ensure_ascii=False,indent=2))
 print(json.dumps({'passed':len(checks),'checks':checks},ensure_ascii=False,indent=2))

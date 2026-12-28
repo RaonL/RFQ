@@ -46,6 +46,12 @@ const output=join(root,fixture?'dist-fixture':'dist');
 try{if((await lstat(output)).isSymbolicLink())throw new Error('배포 폴더 심볼릭 링크는 허용하지 않습니다.');}catch(e){if(e.code!=='ENOENT')throw e;}
 await rm(output,{recursive:true,force:true});await mkdir(join(output,'data'),{recursive:true});
 for(const name of ['index.html','brand.png','geist.woff2','credits.txt','styles.css','app.mjs','parser.mjs','matching.mjs','files.mjs'])await cp(join(root,'site',name),join(output,name));
+// The calculator opens empty. Never include workbooks, local drafts or price data.
+const quoteAssets=['index.html','style.css','app.js','core.js','import.js','export.js'];
+const quoteShell=await readFile(join(root,'site','quote','index.html'),'utf8');
+if(!quoteShell.includes('<script type="application/json" id="seed">null</script>'))throw new Error('Only an empty quote page may be published');
+await mkdir(join(output,'quote'),{recursive:true});
+for(const name of quoteAssets)await cp(join(root,'site','quote',name),join(output,'quote',name));
 await writeFile(join(output,'data/catalogue.json'),JSON.stringify(catalogue,null,2)+'\n');
 try{await access(join(root,'static/platforms'));await cp(join(root,'static/platforms'),join(output,'platforms'),{recursive:true});}catch(e){if(e.code!=='ENOENT')throw e;}
 console.log(`${fixture?'시험용':'배포용'} 정적 파일 생성: ${fixture?'dist-fixture':'dist'} / 모델 ${catalogue.f5_models.length}개`);

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data: 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>F5 견적 구성 | RFQ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap flex"><div class="flex brand"><i></i>RFQ<span>견적 구성</span></div>
+<nav class="flex"><a href="../" id="back">← 장비 선정</a><button id="load">불러오기</button><button id="save">작업 저장</button>
+<input id="file" hidden type="file" accept=".json,.xlsx"></nav></div></header>
+<main class="wrap">
+<section class="hero flex">
+ <div><div class="eyebrow">F5 QUOTE BUILDER</div><h1>F5 견적 구성</h1>
+ <p id="mode">입력한 단가와 견적 정보는 이 브라우저에서만 처리합니다.</p></div>
+ <div class="heroSum"><div><span id="active">A안</span> 제안금액 <small>VAT 별도</small></div>
+ <strong id="heroPrice" aria-live="polite">—</strong><div id="diff"></div></div>
+</section>
+<section class="box setup">
+ <div class="flex sectionhead"><h2><b>01</b>견적 조건</h2><button id="explain" class="link">계산 기준 보기 ⓘ</button></div>
+ <div class="fields">
+  <label>견적명<input id="title" maxlength="90" placeholder="예) BIG-IP 신규 도입"></label>
+  <label>고객사<input id="client" maxlength="60" placeholder="선택 입력"></label>
+  <label>환율 <small>KRW / USD</small><input id="fx" inputmode="decimal" placeholder="환율 입력"></label>
+  <label>부대비용률 <small>%</small><input id="fee" inputmode="decimal" placeholder="비율 입력"></label>
+  <label>목표 마진율 <small>%</small><input id="margin" inputmode="decimal" placeholder="비율 입력"></label>
+  <label>제안단가 반올림<select id="step"><option value="1">1원</option><option value="10">10원</option><option value="100">100원</option><option value="1000" selected>1,000원</option><option value="10000">10,000원</option></select></label>
+ </div>
+ <div id="notice" role="status"></div>
+</section>
+<section class="box items">
+ <div class="flex sectionhead"><h2><b>02</b>제품 구성</h2><div class="flex actions"><button id="clone">현재 안 복제</button><button id="add">＋ 비교안 추가</button></div></div>
+ <div class="flex book">
+  <div><strong id="bookTitle">SKU 가격표</strong><p id="bookInfo">APAC 가격표를 불러오거나 아래에 제품 코드를 직접 입력하세요.</p></div>
+  <div class="flex actions"><button id="openBook">가격표 불러오기</button><button id="compareBook" hidden>정가 대조</button><button id="searchBook" class="primary" hidden>SKU 검색</button></div>
+ </div>
+ <div id="tabs" class="flex" role="group" aria-label="구성안 선택"></div>
+ <div class="config">
+  <label id="templates">표준 구성<select id="template"></select></label>
+  <label>구성안 이름<input id="name" maxlength="60" placeholder="예) rSeries Base"></label>
+  <label>장비 구성<select id="ha"><option value="one">단독 · 1대</option><option value="as">Active-Standby · 2대</option><option value="aa">Active-Active · 2대</option><option value="custom">수량 직접 입력</option></select></label>
+  <div class="tools flex"><button id="paste">엑셀 붙여넣기</button><button id="remove" title="현재 구성안 삭제">안 삭제</button></div>
+ </div>
+ <div id="capacity"></div>
+ <div id="grid" tabindex="0" role="region" aria-label="제품 목록과 단가"></div>
+ <div class="flex addrow"><div class="flex"><select id="kind" aria-label="추가 품목"><option value="service">유지보수</option><option value="power">전원 공급장치</option><option value="license">라이선스 / CCU</option><option value="optics">광모듈 / 케이블</option><option value="other">기타 품목</option></select><button id="insert">＋ 품목 추가</button></div><p id="warning" role="status"></p></div>
+ <div class="metrics" id="metrics"></div>
+</section>
+<section class="box">
+ <div class="flex sectionhead"><h2><b>03</b>구성안 비교 및 견적서</h2><label class="flex scope">출력 범위<select id="scope"><option value="one">현재 구성안</option><option value="all">모든 구성안</option></select></label></div>
+ <div class="scroll" id="comparison"></div>
+ <div class="flex export"><div><strong>고객용에는 원가와 할인율이 표시되지 않습니다.</strong><p>견적명, 구성안 이름과 품목 설명에 내부 정보가 없는지 확인하세요.</p></div>
+ <div class="flex actions"><button id="internal">내부용 엑셀</button><button id="email">메일 초안</button><button id="preview">인쇄 / PDF</button><button class="primary" id="customer">고객용 엑셀 ↓</button></div></div>
+</section>
+<footer><div><strong>파일 관리</strong>　작업 저장은 모든 구성안과 원가 조건을 JSON 파일로 저장합니다. 가격표 전체는 포함하지 않습니다. 새로고침 전에 저장하세요.</div><div>불러오기는 저장한 JSON, APM 표준 원가표(단일 시트), APAC 가격표(Classic 및 보고서 시트) XLSX를 지원합니다. 다른 양식은 엑셀 붙여넣기를 이용하세요.</div><div>가격과 라이선스 조건, 이중화 시 필요한 수량은 최종 발주 전에 확인하세요. 부가세는 계산에 포함하지 않습니다.</div></footer>
+</main>
+<dialog id="popup"><div class="flex sectionhead"><h2 id="heading"></h2><button class="close" id="close" aria-label="닫기">×</button></div><div id="body"></div><div class="flex" id="buttons"></div></dialog>
+<div id="print"></div>
+<script type="application/json" id="seed">null</script>
+<script src="core.js"></script>
+<script src="import.js"></script>
+<script src="export.js"></script>
+<script src="app.js"></script>
+</body></html>
