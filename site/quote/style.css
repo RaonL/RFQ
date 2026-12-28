@@ -137,3 +137,13 @@ dialog textarea{width:100%;height:250px;resize:vertical}
 }
 @media(max-width:460px){.brand span{display:none}header>.flex{gap:3px}nav button{font-size:12px;padding:7px}.fields{gap:10px}.config{grid-template-columns:1fr}.box{padding:13px}.hero{padding:17px}.scope{font-size:12px}}
 @media print{body{background:white}header,main,dialog,dialog[open]{display:none!important}#print{display:block!important}dialog::backdrop{background:transparent}h3{break-after:avoid}thead{display:table-header}@page{size:A4;margin:14mm}}
+.book{background:#f1f6fa;border:1px solid #dde8f1;border-radius:10px;padding:13px 16px;margin-bottom:18px;justify-content:space-between}
+.book strong,.hit b{color:#154d80}
+.query{display:grid;grid-template-columns:1.1fr 1fr;gap:8px;margin-top:15px}
+#hits{max-height:52vh;overflow:auto}
+.hit{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;font-size:13px;border-top:1px solid var(--line);padding:12px 6px}
+.hit strong{color:var(--red);white-space:nowrap}
+.hit small{display:inline-block;border-radius:5px;padding:1px 5px;margin-left:8px;background:#eef3f8}
+.hit b{font-size:14px}
+.product button{font-size:12px;min-height:34px;color:#165a89;padding:3px 7px}
+@media(max-width:760px){.book{padding:12px}.query{grid-template-columns:1fr}.hit{grid-template-columns:1fr auto}.hit>div{grid-column:1/-1}.book button{font-size:12px}}

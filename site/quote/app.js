@@ -7,7 +7,7 @@
   const money = v=>nf(v)+'원';
   const price = p=>p.valid ? money(p.sum) : '입력 대기';
   const letter = i=>String.fromCharCode(65+i)+'안';
-  const kinds = {hw:'본체',service:'유지보수',power:'전원',license:'라이선스',optics:'광모듈',other:'기타'};
+  const kinds = {hw:'기준',service:'유지보수',power:'전원',license:'라이선스',optics:'광모듈',other:'기타'};
   const modes = {one:'단독',as:'Active-Standby',aa:'Active-Active',custom:'직접 구성'};
   const seed = JSON.parse($('seed').textContent);
   const num = s=>{
@@ -20,6 +20,78 @@
   const blank=(name='새 구성')=>({name,ha:'one',lines:[blankLine()]});
   const byBundle=b=>({...structuredClone(b),ha:b.lines.every(l=>l.qty===1)?'one':'custom'});
   let bundles=[], index=0, state, result, dirty=false;
+  let catalog=seed?.catalog||[], effective=seed?.effective||'';
+  const findSKU=sku=>catalog.find(x=>x.sku===sku.trim().toUpperCase());
+  const labelPrice=x=>x.rate!=null ? '정가의 '+x.rate+'%' : x.list==null ? '가격 확인 필요' : '$'+nf(x.list,2);
+  const typeOf=x=>x.rate!=null||/-SVC-/.test(x.sku)?'service':/-UPG-(AC|DC)-/.test(x.sku)?'power':/-ADD-/.test(x.sku)?'license':'other';
+  function showBook(){
+    const loaded=catalog.length>0;
+    $('searchBook').hidden=$('compareBook').hidden=!loaded;
+    $('openBook').textContent=loaded?'가격표 교체':'가격표 불러오기';
+    if(!loaded)return;
+    $('bookTitle').textContent='APAC 가격표 · '+nf(catalog.length)+'개 SKU';
+    $('bookInfo').textContent=effective+'　|　USD 정가 기준 · 할인 분류와 실제 할인율은 별도입니다.';
+  }
+  function lookup(target=null) {
+    const p=current(),groups=[...new Set(catalog.map(x=>x.group))];
+    popup('SKU 검색', '<p>제품 코드, 모델명, 영문 설명으로 찾으세요. 품목 간 호환성, 계약 기간과 과금 단위는 별도로 확인하세요.</p>'+
+     '<div class="query"><input id="q" type="search" aria-label="검색어" placeholder="모델명, SKU, 영문 설명"><select id="category" aria-label="제품군"><option value="">전체 제품군</option>'+
+     groups.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></div><p id="matches"></p><div id="hits"></div>');
+    const query=$('q');
+    query.value=target==null?'':p.lines[target].sku;
+    function search(){
+      const words=query.value.trim().toLowerCase().split(/\s+/).filter(Boolean),g=$('category').value;
+      const hits=catalog.filter(x=>(!g||x.group===g)&&words.every(w=>(x.sku+' '+x.desc+' '+x.sub).toLowerCase().includes(w)));
+      const limit=60;
+      $('matches').textContent=nf(hits.length)+'개 일치'+(hits.length>limit?' · 처음 '+limit+'개 표시, 검색어를 추가하면 범위를 좁힐 수 있습니다.':'');
+      $('hits').innerHTML=hits.slice(0,limit).map((x,i)=>{
+        const replace=target!=null?target===0:!p.lines[0].sku.trim() && p.lines[0].list==null;
+        const disabled=(replace&&x.rate!=null)||(target==null && !replace&&p.lines.length>=100);
+        const action=replace?'기준 품목 선택':target==null?'품목 추가':'행 교체';
+        return '<div class="hit"><div><b>'+esc(x.sku)+'</b><small>할인 분류 '+esc(x.category)+'</small><div>'+esc(x.desc)+'</div></div><strong>'+esc(labelPrice(x))+'</strong><button data-pick="'+i+'" '+(disabled?'disabled':'')+'>'+(disabled&&replace?'기준 품목 필요':action)+'</button></div>';
+      }).join('');
+      $('hits').scrollTop=0;
+      $('hits').onclick=e=>{
+        if(!e.target.hasAttribute('data-pick'))return;
+        const x=hits[+e.target.dataset.pick];
+        const j=target!=null?target:!p.lines[0].sku.trim() && p.lines[0].list==null ? 0:p.lines.length;
+        const old=p.lines[j],same=old?.sku===x.sku;
+        if(old?.sku && !same && !confirm('선택한 품목으로 이 행을 교체하고 할인율을 비울까요? 다른 행의 구성과 요율 연동도 확인하세요.'))return;
+        if(x.rate!=null && !confirm('기준 품목 '+(p.lines[0].sku||'미입력')+'의 정가에 '+x.rate+'%를 적용할까요? 요율의 적용 대상을 확인하세요.'))return;
+        const line={kind:j===0?'hw':typeOf(x),sku:x.sku,desc:x.desc,qty:old?.qty||p.lines[0].qty||1,list:x.list,rate:x.rate,dc:same?old.dc:null};
+        if(j===0&&!same){
+          p.model='';const template=bundles.find(b=>b.lines[0].sku===x.sku);
+          if(template)for(const k of ['model','edition','ccu','sessions','swg'])p[k]=template[k];
+          if(!p.name||['새 구성','기본 구성'].includes(p.name)||p.name===old?.sku)p.name=template?.name||x.sku;
+        }
+        p.lines[j]=line;
+        $('popup').close();changed(true);
+        $('grid').querySelector('[data-row="'+j+'"].'+(x.list==null&&x.rate==null?'list':'dc')).focus();
+      };
+    }
+    query.oninput=$('category').onchange=search;search();query.select();
+  }
+  function compareBook(){
+    const plan=current(), updates=[];
+    const rows=plan.lines.map((l,i)=>{
+      const item=findSKU(l.sku),old=l.rate!=null?'정가의 '+l.rate+'%':l.list!=null?'$'+nf(l.list,2):'미입력';
+      let note='일치',eligible=false;
+      if(!item)note='미등록';
+      else if(item.rate==null && item.list==null)note='가격 확인 필요';
+      else if((l.rate!=null)!==(item.rate!=null))note='요율 기준 확인';
+      else if(l.rate!=null?l.rate!==item.rate:l.list!==item.list){note='갱신 가능';eligible=true;}
+      if(eligible)updates.push([l,item]);
+      return '<tr><td>'+esc(l.sku||'미입력')+'</td><td>'+esc(old)+'</td><td>'+esc(item?labelPrice(item):'—')+'</td><td>'+note+'</td></tr>';
+    });
+    popup('현재 구성안 정가 대조','<p>정가를 갱신하면 해당 품목과 연동된 유지보수 금액도 다시 계산합니다. 수량과 할인율은 유지합니다.</p><div class="scroll"><table><thead><tr><th>SKU</th><th>입력값</th><th>가격표</th><th>상태</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>',updates.length?[[updates.length+'개 정가 갱신',()=>{
+      for(const [l,item] of updates){l.list=item.list;l.rate=item.rate;}
+      $('popup').close();changed(true);
+    }]]:[]);
+  }
+  $('compareBook').onclick=compareBook;
+  $('searchBook').onclick=()=>lookup();
+  $('openBook').onclick=()=>$('file').click();
+  showBook();
   function fromWorkbook(source) {
     bundles=source.bundles;
     return {title:'BIG-IP APM 도입',client:'',fx:source.fx,fee:source.fee,margin:source.margin,step:1000,
@@ -68,8 +140,8 @@
       const service=line.kind==='service';
       const linked=service && line.rate!=null;
       const calc=k=>'<span id="'+k+i+'">—</span>';
-      let product='<div class="product"><span>'+kinds[line.kind]+'</span>'+field('sku','제품 코드','SKU 입력',100)+'</div>'+field('desc','제품 설명','제품 설명 입력',1000);
-      if(service)product+='<div class="service"><label class="flex"><input type="checkbox" data-link="'+i+'" '+(linked?'checked':'')+'>본체 정가 연동</label>'+(linked?field('rate','유지보수 요율')+' %':'')+'</div>';
+      let product='<div class="product"><span>'+kinds[line.kind]+'</span>'+field('sku','제품 코드','SKU 입력',100)+(catalog.length?'<button data-find="'+i+'" aria-label="'+(i+1)+'행 SKU 검색">검색</button>':'')+'</div>'+field('desc','제품 설명','제품 설명 입력',1000);
+      if(service)product+='<div class="service"><label class="flex"><input type="checkbox" data-link="'+i+'" '+(linked?'checked':'')+'>기준 품목 정가 연동</label>'+(linked?field('rate','유지보수 요율')+' %':'')+'</div>';
       const cells=[product,field('qty','수량'),linked?calc('list'):field('list','정가','USD'),field('dc','할인율','%'),...['net','total','krw','unit','amount'].map(calc),
         i?'<button class="delete" data-del="'+i+'" aria-label="'+(i+1)+'행 삭제">×</button>':''];
       return '<tr>'+cells.map((c,j)=>'<td data-label="'+(j&&j<9?cols[j][0]+' '+cols[j][1]:'')+'">'+c+'</td>').join('')+'</tr>';
@@ -98,9 +170,15 @@
     const bad=p.lines.map((l,i)=>l.valid?null:i+1).filter(Boolean);
     $('warning').className='error';
     $('warning').textContent=!p.name.trim()?'구성안 이름을 입력하세요.':!result.ok?'':bad.length?bad.join(', ')+'행의 SKU, 수량, 정가와 할인율을 확인하세요.':!p.valid?'계산 가능한 금액 범위를 초과했습니다.':p.lines.some(l=>!l.unit)?'제안단가가 0원인 품목이 있습니다.':p.profit<0?'예상 이익이 음수입니다. 반올림 단위를 확인하세요.':'';
+    const deviations=catalog.length?p.lines.filter(l=>{
+      if(!l.sku)return false;
+      const x=findSKU(l.sku);
+      return !x||(x.rate==null?x.list==null||l.rate!=null||l.list!==x.list:l.rate!==x.rate);
+    }).length:0;
+    if(deviations)$('warning').textContent+='　가격표와 대조가 필요한 품목 '+deviations+'개';
     const metrics=[['매입합계 (USD)','$'+nf(p.usd,2)],['환산 원가',money(p.cost)],['부대비용',money(p.extra)],['예상 이익',money(p.profit)],['실제 마진율',p.actual==null?'—':nf(p.actual,2)+'%']];
     $('metrics').innerHTML=metrics.map(([label,value])=>'<div><span>'+label+'</span><strong>'+(p.valid?value:'—')+'</strong></div>').join('');
-    $('comparison').innerHTML='<table><thead><tr><th>구성안</th><th>구성</th><th>본체 수량</th><th>환산 원가</th><th>예상 이익</th><th>제안금액</th><th>A안 대비</th></tr></thead><tbody>'+result.plans.map((q,i)=>'<tr class="'+(i===index?'selected':'')+'"><td><button class="link" data-plan="'+i+'">'+letter(i)+' · '+esc(q.name)+'</button></td><td>'+modes[q.ha]+'</td><td>'+nf(q.lines[0].qty)+'</td><td>'+(q.valid?money(q.cost):'—')+'</td><td>'+(q.valid?money(q.profit):'—')+'</td><td class="money">'+price(q)+'</td><td>'+(i?diff(q):'기준')+'</td></tr>').join('')+'</tbody></table>';
+    $('comparison').innerHTML='<table><thead><tr><th>구성안</th><th>구성</th><th>기준 수량</th><th>환산 원가</th><th>예상 이익</th><th>제안금액</th><th>A안 대비</th></tr></thead><tbody>'+result.plans.map((q,i)=>'<tr class="'+(i===index?'selected':'')+'"><td><button class="link" data-plan="'+i+'">'+letter(i)+' · '+esc(q.name)+'</button></td><td>'+modes[q.ha]+'</td><td>'+nf(q.lines[0].qty)+'</td><td>'+(q.valid?money(q.cost):'—')+'</td><td>'+(q.valid?money(q.profit):'—')+'</td><td class="money">'+price(q)+'</td><td>'+(i?diff(q):'기준')+'</td></tr>').join('')+'</tbody></table>';
     for(const id of ['email','preview','internal','customer'])$(id).disabled=!chosen().every(q=>q.valid);
     $('print').innerHTML=chosen().every(q=>q.valid)?paper(output()):'입력 항목을 확인한 뒤 인쇄하세요.';
   }
@@ -143,6 +221,14 @@
     const {row,key}=e.target.dataset;
     if(!key)return;
     const p=current(),l=p.lines[Number(row)];
+    if(key==='sku'&&catalog.length && findSKU(l.sku) && l.sku!==e.target.value){
+      const pos=e.target.selectionStart;
+      l.list=null;l.dc=null;l.rate=null;l.desc='';l.sku=e.target.value;
+      if(+row===0)p.model='';
+      changed(true);
+      const box=$('grid').querySelector('[data-row="'+row+'"].sku');
+      box.focus();box.setSelectionRange(pos,pos);return;
+    }
     l[key]=['sku','desc'].includes(key)?e.target.value:num(e.target.value);
     if(key==='rate' && l.rate==null)l.rate='';
     if(key==='qty' && Number(row)===0){p.ha='custom';$('ha').value='custom';}
@@ -159,6 +245,7 @@
     if(e.target.checked)$('grid').querySelector('[data-row="'+k+'"].rate').focus();
   };
   $('grid').onclick=e=>{
+    if(e.target.hasAttribute('data-find'))return lookup(+e.target.dataset.find);
     if(e.target.dataset.del) {current().lines.splice(Number(e.target.dataset.del),1);changed(true);}
   };
   $('insert').onclick=()=>{
@@ -174,9 +261,9 @@
     if(!confirm(letter(index)+'을 삭제할까요?'))return;
     state.plans.splice(index,1);index=Math.max(0,index-1);changed(true);
   };
-  $('explain').onclick=()=>popup('계산 기준','<p><b>매입단가</b> = 달러 정가 × (1 − 품목 할인율)</p><p><b>환산단가</b> = 매입단가 × 환율</p><p><b>제안단가</b> = 환산단가 ÷ (1 − 부대비용률 − 목표 마진율)</p><p><b>제안금액</b> = 반올림한 제안단가 × 품목 수량</p><p><b>예상 이익</b> = 제안금액 합계 − 환산 원가 − 제안금액 합계 × 부대비용률</p><p>유지보수 정가는 본체 정가에 요율을 곱하거나 직접 입력합니다. 기간별 과금과 추가 라이선스는 별도 품목으로 확인하세요.</p><p>달러는 소수 둘째 자리까지, 원화는 원 단위로 표시합니다. 중간값은 그대로 계산하고 제안단가에서 한 번만 반올림하므로 실제 마진율은 목표와 조금 다를 수 있습니다.</p>');
+  $('explain').onclick=()=>popup('계산 기준','<p><b>매입단가</b> = 달러 정가 × (1 − 품목 할인율)</p><p><b>환산단가</b> = 매입단가 × 환율</p><p><b>제안단가</b> = 환산단가 ÷ (1 − 부대비용률 − 목표 마진율)</p><p><b>제안금액</b> = 반올림한 제안단가 × 품목 수량</p><p><b>예상 이익</b> = 제안금액 합계 − 환산 원가 − 제안금액 합계 × 부대비용률</p><p>유지보수 정가는 기준 품목 정가에 요율을 곱하거나 직접 입력합니다. 기간별 과금과 추가 라이선스는 별도 품목으로 확인하세요.</p><p>달러는 소수 둘째 자리까지, 원화는 원 단위로 표시합니다. 중간값은 그대로 계산하고 제안단가에서 한 번만 반올림하므로 실제 마진율은 목표와 조금 다를 수 있습니다.</p>');
   $('paste').onclick=()=>{
-    popup('엑셀에서 품목 가져오기','<p>Product · Desc. · Qty · List Price (USD) · D/C 순으로 다섯 열을 복사하세요. 할인율은 10 또는 10%처럼 입력하세요.</p><p>첫 행을 본체로 지정합니다. 붙여넣은 단가는 고정되며 유지보수는 본체 연동으로 바꿀 수 있습니다.</p><textarea id="rows" aria-label="붙여넣을 품목" spellcheck="false" placeholder="SKU　제품 설명　수량　정가　할인율"></textarea><p class="negative" role="alert" id="error"></p>',[
+    popup('엑셀에서 품목 가져오기','<p>Product · Desc. · Qty · List Price (USD) · D/C 순으로 다섯 열을 복사하세요. 할인율은 10 또는 10%처럼 입력하세요.</p><p>첫 행을 기준 품목으로 지정합니다. 붙여넣은 단가는 고정되며 유지보수는 기준 품목 연동으로 바꿀 수 있습니다.</p><textarea id="rows" aria-label="붙여넣을 품목" spellcheck="false" placeholder="SKU　제품 설명　수량　정가　할인율"></textarea><p class="negative" role="alert" id="error"></p>',[
       ['새 구성안에 적용',()=>{
         try{
           const lines=$('rows').value.split(/\r?\n/).filter(s=>s.trim()).map(s=>s.split('\t').map(t=>t.trim()));
@@ -268,6 +355,11 @@
       if(file.size>8*1024*1024)throw Error('8 MB 이하 파일만 지원합니다.');
       const xlsx=/\.xlsx$/i.test(file.name);
       const data=xlsx?await window.readQuoteXlsx(file):validate(JSON.parse(await file.text()));
+      if(xlsx && data.catalog){
+        catalog=data.catalog;effective=data.effective;showBook();draw();
+        if(current().lines.some(l=>l.sku))compareBook();else lookup();
+        return;
+      }
       if(xlsx && (data.bundles.length>500 || data.bundles.some(b=>b.lines.length>100)))throw Error('표준 구성 수 또는 품목 수가 너무 많습니다.');
       if(!confirm((xlsx?'표준 구성 '+data.bundles.length+'개를 불러옵니다. 처음 두 구성을 열고 나머지는 표준 구성에서 선택합니다. ':'')+'현재 작업 전체를 바꿀까요?'))return;
       state=xlsx?fromWorkbook(data):data;index=0;$('scope').value='one';dirty=false;draw();
