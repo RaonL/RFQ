@@ -52,10 +52,10 @@
 <section class="box">
  <div class="flex sectionhead"><h2><b>03</b>구성안 비교 및 견적서</h2><label class="flex scope">출력 범위<select id="scope"><option value="one">현재 구성안</option><option value="all">모든 구성안</option></select></label></div>
  <div class="scroll" id="comparison"></div>
- <div class="flex export"><div><strong>고객용에는 제안단가와 제안금액만 표시합니다.</strong><p>원가와 할인율은 내부용 엑셀에서 확인하세요. 견적명과 품목 설명은 고객에게도 보입니다.</p></div>
+ <div class="flex export"><div><strong>고객용에는 원가와 할인율이 표시되지 않습니다.</strong><p>견적명, 구성안 이름과 품목 설명에 내부 정보가 없는지 확인하세요.</p></div>
  <div class="flex actions"><button id="internal">내부용 엑셀</button><button id="email">메일 초안</button><button id="preview">인쇄 / PDF</button><button class="primary" id="customer">고객용 엑셀 ↓</button></div></div>
 </section>
-<footer><div><strong>파일 관리</strong>　작업 저장은 현재 구성안 전체와 원가 조건을 JSON 파일로 저장합니다. 새로고침 전에 저장하세요.</div><div>불러오기는 저장한 JSON, APM 표준 원가표(단일 시트), APAC 가격표(Classic 및 보고서 시트) XLSX를 지원합니다. 다른 양식은 엑셀 붙여넣기를 이용하세요.</div><div>가격과 라이선스 조건, 이중화 시 필요한 수량은 최종 발주 전에 확인하세요. 부가세는 계산에 포함하지 않습니다.</div></footer>
+<footer><div><strong>파일 관리</strong>　작업 저장은 모든 구성안과 원가 조건을 JSON 파일로 저장합니다. 가격표 전체는 포함하지 않습니다. 새로고침 전에 저장하세요.</div><div>불러오기는 저장한 JSON, APM 표준 원가표(단일 시트), APAC 가격표(Classic 및 보고서 시트) XLSX를 지원합니다. 다른 양식은 엑셀 붙여넣기를 이용하세요.</div><div>가격과 라이선스 조건, 이중화 시 필요한 수량은 최종 발주 전에 확인하세요. 부가세는 계산에 포함하지 않습니다.</div></footer>
 </main>
 <dialog id="popup"><div class="flex sectionhead"><h2 id="heading"></h2><button class="close" id="close" aria-label="닫기">×</button></div><div id="body"></div><div class="flex" id="buttons"></div></dialog>
 <div id="print"></div>

@@ -145,11 +145,12 @@
       const col = String.fromCharCode(65 + i);
       check(report.value(col + '1') === label, 'report 시트의 ' + col + '열 제목을 확인하세요.');
     });
-    const dateText = classic.value('A2');
-    const day = Date.parse(dateText.replace(/^Effective\s+/i, '') + ' UTC');
-    check(/^Effective [A-Za-z]+ \d{1,2}, \d{4}$/i.test(dateText) && Number.isFinite(day),
-      'Classic 시트에서 가격표 적용일을 확인할 수 없습니다.');
-    const effective = new Date(day).toISOString().slice(0, 10);
+    const date = /^Effective ([A-Za-z]+) (\d{1,2}), (\d{4})$/i.exec(classic.value('A2'));
+    const months = 'january february march april may june july august september october november december'.split(' ');
+    const month = date ? months.indexOf(date[1].toLowerCase()) : -1;
+    const day = date && new Date(Date.UTC(+date[3], month, +date[2]));
+    check(month >= 0 && day.getUTCMonth() === month, 'Classic 시트에서 가격표 적용일을 확인할 수 없습니다.');
+    const effective = day.toISOString().slice(0, 10);
 
     // Identify percentages from cell formatting as well as the report's rate
     // column. Small dollar prices can also be below one.
@@ -161,10 +162,11 @@
       return id === '9' || id === '10' || /%/.test(custom.get(id) || '');
     });
     const index = new Map();
+    const jump = /^HYPERLINK\("#Classic!"&CELL\("address",INDEX\(A\d+:A\d+,MATCH\(A\d+,A\d+:A\d+,0\)\)\),"Jump"\)$/i;
     for (const [addr, cell] of classic.cells) {
       const formula = elements(cell, 'f')[0];
       // Classic has navigation links in its index. Ignore them completely.
-      if (formula) check(/^B\d+$/.test(addr) && /^HYPERLINK\("#Classic!"/i.test(formula.textContent) &&
+      if (formula) check(/^B\d+$/.test(addr) && jump.test(formula.textContent) &&
         !classic.value('C' + addr.slice(1)), 'Classic 시트의 ' + addr + ' 수식은 지원하지 않습니다.');
     }
     for (const r of classic.rows) {

@@ -21,16 +21,18 @@
   const byBundle=b=>({...structuredClone(b),ha:b.lines.every(l=>l.qty===1)?'one':'custom'});
   let bundles=[], index=0, state, result, dirty=false;
   let catalog=seed?.catalog||[], effective=seed?.effective||'';
-  const findSKU=sku=>catalog.find(x=>x.sku===sku.trim().toUpperCase());
+  let skuIndex;
+  const findSKU=sku=>skuIndex.get(sku.trim().toUpperCase());
   const labelPrice=x=>x.rate!=null ? '정가의 '+x.rate+'%' : x.list==null ? '가격 확인 필요' : '$'+nf(x.list,2);
   const typeOf=x=>x.rate!=null||/-SVC-/.test(x.sku)?'service':/-UPG-(AC|DC)-/.test(x.sku)?'power':/-ADD-/.test(x.sku)?'license':'other';
   function showBook(){
+    skuIndex=new Map(catalog.map(x=>[x.sku.toUpperCase(),x]));
     const loaded=catalog.length>0;
     $('searchBook').hidden=$('compareBook').hidden=!loaded;
     $('openBook').textContent=loaded?'가격표 교체':'가격표 불러오기';
     if(!loaded)return;
     $('bookTitle').textContent='APAC 가격표 · '+nf(catalog.length)+'개 SKU';
-    $('bookInfo').textContent=effective+'　|　USD 정가 기준 · 할인 분류와 실제 할인율은 별도입니다.';
+    $('bookInfo').textContent=effective+' 적용 · USD 정가 기준 · 할인율은 거래 조건에 맞게 입력하세요.';
   }
   function lookup(target=null) {
     const p=current(),groups=[...new Set(catalog.map(x=>x.group))];
@@ -55,7 +57,7 @@
         if(!e.target.hasAttribute('data-pick'))return;
         const x=hits[+e.target.dataset.pick];
         const j=target!=null?target:!p.lines[0].sku.trim() && p.lines[0].list==null ? 0:p.lines.length;
-        const old=p.lines[j],same=old?.sku===x.sku;
+        const old=p.lines[j],same=old && findSKU(old.sku)===x;
         if(old?.sku && !same && !confirm('선택한 품목으로 이 행을 교체하고 할인율을 비울까요? 다른 행의 구성과 요율 연동도 확인하세요.'))return;
         if(x.rate!=null && !confirm('기준 품목 '+(p.lines[0].sku||'미입력')+'의 정가에 '+x.rate+'%를 적용할까요? 요율의 적용 대상을 확인하세요.'))return;
         const line={kind:j===0?'hw':typeOf(x),sku:x.sku,desc:x.desc,qty:old?.qty||p.lines[0].qty||1,list:x.list,rate:x.rate,dc:same?old.dc:null};
