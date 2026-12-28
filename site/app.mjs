@@ -12,7 +12,23 @@ const presets={
 };
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function message(text){$('messages').textContent=text;}
-function invalidateResults(){state.evaluations=[];$('results').hidden=true;refreshQuestions();}
+function syncProgress(){
+ const current=$('draft').hidden?'input-panel':$('results').hidden?'draft':'results';
+ for(const step of $('progress').children){
+  const target=$(step.getAttribute('aria-controls'));
+  step.disabled=target.hidden;
+  if(target.id===current)step.setAttribute('aria-current','step');
+  else step.removeAttribute('aria-current');
+ }
+}
+function showSection(section){
+ section.querySelector('h2').focus({preventScroll:true});
+ section.scrollIntoView({block:'start'});
+}
+for(const step of $('progress').children){
+ step.addEventListener('click',()=>showSection($(step.getAttribute('aria-controls'))));
+}
+function invalidateResults(){state.evaluations=[];$('results').hidden=true;syncProgress();refreshQuestions();}
 function invalidateDraft(){state.fileGeneration++;state.groups=[];$('draft').hidden=true;invalidateResults();}
 function fieldSelect(options,value,fn,afterChange=invalidateResults){const s=el('select');for(const [key,label] of options){const opt=el('option',label);opt.value=key;s.append(opt);}s.value=value;s.addEventListener('change',()=>{fn(s.value);afterChange();});return s;}
 function contextEditor(r,onChange=invalidateResults,redraw=renderDraft){
@@ -94,7 +110,7 @@ function renderDraft(){
   if(comparison.length){const scroll=el('div',undefined,'scroll');scroll.append(table);host.append(scroll);}else host.append(el('p','비교할 수치가 없습니다. 별도 검토에서 항목을 지정하거나 요구 수치를 입력하세요.','hint'));
   const reviewDetail=renderReview(review,true);if(reviewDetail)host.append(reviewDetail);
  }
- $('draft-count').textContent=`${state.groups.length}개 그룹 · 수치 ${count}개 · 별도 검토 ${reviewCount}개`;$('draft').hidden=false;refreshQuestions();
+ $('draft-count').textContent=`${state.groups.length}개 그룹 · 수치 ${count}개 · 별도 검토 ${reviewCount}개`;$('draft').hidden=false;syncProgress();refreshQuestions();
 }
 function badge(status){return el('span',status==='pass'?'수치상 충족':status==='fail'?'미충족':'확인 필요','badge '+status);}
 function requiredValue(check){
@@ -225,7 +241,7 @@ function inlineEditor(group,requirement,action){
    const filter=oldCard.querySelector('.result-stat[aria-pressed=true]')?.dataset.status;
    renderDraft();
    const card=renderGroupResult(group,entry.evaluations,{requirement,previous,filter});
-   oldCard.replaceWith(card);
+   oldCard.replaceWith(card);renderResultIndex();
    const feedback=card.querySelector('.inline-outcome');
    feedback.focus({preventScroll:true});feedback.scrollIntoView({block:'nearest'});
   });
@@ -292,7 +308,7 @@ function createCheckFilters(card,evaluation,checks){
  let active=null;
  function select(button){
   active=button;
-  for(const item of stats.children)item.setAttribute('aria-pressed',String(item===active));
+  for(const item of stats.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===active));
   for(const row of rows)row.hidden=Boolean(active)&&!row.classList.contains(active.dataset.status);
   card.classList.toggle('filtered',Boolean(active));
   reset.hidden=!active;
@@ -385,7 +401,9 @@ function renderGroupResult(group,evaluations,update=null){
   const overview=el('div',undefined,'candidate-overview'),intro=el('div');
   const pending=best.checks.filter(c=>c.conditionPending&&c.status!=='unknown');
   const eligible=evaluations.filter(e=>e.numericCandidate);
-  const caption=!best.numericCandidate?'전체 조건 충족 모델 없음 · 비교용 모델':pending.length?'조건 확인 후 검토할 모델':'수치상 우선 검토 후보';
+  const verdict=summaryVerdict(best);
+  overview.classList.add(verdict.tone);
+  const caption=best.numericCandidate?verdict.label:verdict.label+' · 비교용 모델';
   intro.append(el('p',caption,'summary'),el('p',best.model.model,'candidate-name'));
   if(group.quantity)intro.append(el('p','요청 수량 '+group.quantity+' · 1대 기준으로 비교','hint'));
   if(best.numericCandidate)intro.append(el('p',eligible.length===1?'수치상 후보 1개':eligible.length+'개 후보 중 등록 등급이 가장 낮은 모델입니다.','hint'));
@@ -393,6 +411,7 @@ function renderGroupResult(group,evaluations,update=null){
   const checks=renderChecks(best,group);
   checks.id='result-checks-'+state.groups.indexOf(group);
   const {stats,heading}=createCheckFilters(card,best,checks);
+  stats.append(el('p','건수를 누르면 해당 판정만 볼 수 있습니다.','filter-hint'));
   overview.append(stats);card.append(overview);
   if(best.checks.some(c=>c.key==='physical_ports'))card.append(el('p','포트별 수량 외에 모든 포트를 함께 쓸 수 있는지도 한 항목으로 검사했습니다.','hint'));
   const issues=best.checks.filter(c=>c.status!=='pass'||c.conditionPending);
@@ -410,7 +429,7 @@ function renderGroupResult(group,evaluations,update=null){
   card.append(el('p',best.numericCandidate&&pending.length?'등록값 범위에 들지만 시험 기준이나 동시 사용 조건을 확인해야 합니다.':best.numericCandidate?`수치 ${best.checks.length}개를 모두 충족합니다. 기능 지원·시험조건은 아래에서 별도로 확인하세요.`:'전체 수치 조건을 확인한 모델이 없습니다. 아래 요구값과 등록값을 확인하세요.','result-note'));
   
   if(update){
-   const previousFilter=[...stats.children].find(button=>button.dataset.status===update.filter);
+   const previousFilter=[...stats.querySelectorAll('button')].find(button=>button.dataset.status===update.filter);
    if(previousFilter&&!previousFilter.disabled)previousFilter.click();
    card.append(inlineOutcome(best,update));
   }
@@ -430,16 +449,45 @@ function renderGroupResult(group,evaluations,update=null){
   const reportDetail=el('details',undefined,'report-details');reportDetail.append(el('summary','검토 문구 내보내기'));
   const copy=el('button','검토 문구 복사','subtle');copy.type='button';copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(report.value);copy.textContent='복사됨';}catch{report.focus();report.select();copy.textContent='선택된 문구를 Ctrl+C로 복사하세요';}});reportDetail.append(copy,report);card.append(reportDetail);return card;
 }
+function summaryVerdict(best){
+ if(!best?.checks.length)return {tone:'unknown',label:'비교할 수치 없음'};
+ if(!best.numericCandidate)return best.failed
+  ?{tone:'fail',label:'전체 수치 충족 모델 없음'}
+  :{tone:'unknown',label:'충족 여부 확인 필요'};
+ if(best.checks.some(c=>c.conditionPending)||best.reviewRequirements.length)
+  return {tone:'unknown',label:'수치상 후보 · 추가 확인 필요'};
+ return {tone:'pass',label:'수치상 우선 검토 후보'};
+}
+function renderResultIndex(){
+ const index=$('result-index'),cards=$('result-groups').children;
+ index.replaceChildren();index.hidden=state.groups.length<2;
+ if(index.hidden)return;
+ const byGroup=new Map(state.evaluations.map(({group,evaluations})=>[group,evaluations[0]]));
+ state.groups.forEach((group,i)=>{
+  const best=byGroup.get(group);
+  const verdict=group.kind==='log'?{tone:'unknown',label:'로그서버 별도 검토'}:summaryVerdict(best);
+  const button=el('button',undefined,'group-jump subtle '+verdict.tone);
+  button.type='button';
+  button.append(el('span',group.name),el('strong',best?.numericCandidate&&best.checks.length?best.model.model:verdict.label));
+  if(best?.numericCandidate&&best.checks.length)button.append(el('small',verdict.label));
+  else if(best?.checks.length)button.append(el('small','비교 모델 기준 미충족 '+best.failed+'건 · 확인 필요 '+best.unknown+'건'));
+  button.addEventListener('click',()=>{
+   const title=cards[i].querySelector('h3');
+   title.tabIndex=-1;title.focus({preventScroll:true});cards[i].scrollIntoView({block:'start'});
+  });
+  index.append(button);
+ });
+}
 function compare(){
  if($('compare').disabled)return;
- if(!$('results').hidden){$('results-title').focus();$('results').scrollIntoView({block:'start'});return;}
+ if(!$('results').hidden){showSection($('results'));return;}
  const catalogue=normalizeCatalogue(state.reference,$('include-excluded').checked),host=$('result-groups');host.replaceChildren();state.evaluations=[];
  for(const group of state.groups){
   const evaluations=group.kind==='log'?[]:rankModels(catalogue.models,group.requirements);
   if(group.kind!=='log')state.evaluations.push({group,evaluations});
   host.append(renderGroupResult(group,evaluations));
  }
- $('results').hidden=false;$('results-title').focus();$('results').scrollIntoView({block:'start'});
+ renderResultIndex();$('results').hidden=false;syncProgress();showSection($('results'));
 }
 $('requirements').addEventListener('input',()=>{invalidateDraft();message('입력이 변경되었습니다. 다시 추출해 주세요.');});
 function replaceInput(value){
@@ -455,7 +503,7 @@ for(const a of document.querySelectorAll('nav a')){
 }
 if(['#criteria','#reference-panel'].includes(location.hash))$(location.hash.slice(1)).open=true;
 $('include-excluded').addEventListener('change',invalidateResults);
-$('parse').addEventListener('click',()=>{try{invalidateResults();state.groups=parseGroups($('requirements').value);if(state.groups.reduce((n,g)=>n+g.requirements.length,0)>600)throw new Error('한 번에 최대 600개 항목까지 비교할 수 있습니다. 장비별로 나눠 주세요.');if(!state.groups.length)throw new Error('추출할 요구조건이 없습니다.');renderDraft();message('수치 요구조건을 추출했습니다.');$('draft-title').focus();}catch(e){state.groups=[];$('draft').hidden=true;message(e.message);}});
+$('parse').addEventListener('click',()=>{try{invalidateResults();state.groups=parseGroups($('requirements').value);if(state.groups.reduce((n,g)=>n+g.requirements.length,0)>600)throw new Error('한 번에 최대 600개 항목까지 비교할 수 있습니다. 장비별로 나눠 주세요.');if(!state.groups.length)throw new Error('추출할 요구조건이 없습니다.');renderDraft();message('수치 요구조건을 추출했습니다.');showSection($('draft'));}catch(e){state.groups=[];$('draft').hidden=true;syncProgress();message(e.message);}});
 $('compare').addEventListener('click',()=>{try{compare();}catch(e){message(e.message);}});
 $('file').addEventListener('change',async()=>{
  const file=$('file').files[0];if(!file)return;$('file').disabled=true;invalidateDraft();const generation=state.fileGeneration;message('브라우저에서 파일을 읽는 중입니다…');$('parse').disabled=true;

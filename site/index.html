@@ -4,22 +4,29 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com https://cdn.jsdelivr.net; connect-src 'self' https://cdn.sheetjs.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><title>F5 RFQ | rSeries 장비 선정</title>
 <meta name="description" content="RFQ 요구 성능과 인터페이스를 F5 rSeries 모델별로 대조하고 충족 여부와 확인할 조건을 살펴보세요.">
-<link rel="stylesheet" href="./styles.css"><script type="module" src="./app.mjs"></script></head>
+<link rel="stylesheet" href="./styles.css?v=rfq-1228b"><script type="module" src="./app.mjs?v=rfq-1228b"></script></head>
 <body>
 <a class="skip-link" href="#requirements">요구사항 입력으로 이동</a>
 <header class="site-header">
- <a class="brand" href="#top" aria-label="F5 RFQ 처음으로"><b>F5</b> RFQ<span class="brand-sub">rSeries</span></a>
+ <a class="brand" href="#top" aria-label="F5 RFQ 처음으로"><span class="brand-mark" aria-hidden="true"></span>RFQ<span class="brand-sub">rSeries</span></a>
  <nav aria-label="주요 메뉴"><a href="#input-panel">장비 선정</a><a href="#reference-panel">장비 사양</a><a href="#criteria">판정 기준</a></nav>
- <span class="local">브라우저에서 처리</span>
+ <a class="return-hub" href="https://raonl.github.io/f5-solutions-pages/">솔루션 허브 ↗</a>
 </header>
 <main id="top">
  <section class="intro" aria-labelledby="page-title">
-  <h1 id="page-title">F5 rSeries 장비 선정</h1>
-  <p class="intro-description">요구사항을 붙여넣고 추출한 값을 확인하면, 조건에 맞는 모델과 선정 근거를 보여줍니다.</p>
-  <p id="catalogue-status" role="status">장비 데이터를 불러오는 중…</p>
+  <div>
+   <h1 id="page-title">F5 rSeries 장비 선정</h1>
+   <p class="intro-description">요구규격을 붙여넣거나 파일을 올려 모델별 성능과 포트 구성을 비교하세요.</p>
+   <p id="catalogue-status" role="status">장비 데이터를 불러오는 중…</p>
+  </div>
+  <div class="progress" id="progress" role="group" aria-label="장비 선정 단계">
+   <button type="button" aria-controls="input-panel" aria-current="step"><span>01</span>요구사항 입력</button>
+   <button type="button" aria-controls="draft" disabled><span>02</span>수치 확인</button>
+   <button type="button" aria-controls="results" disabled><span>03</span>비교 결과</button>
+  </div>
  </section>
  <section class="panel input-panel" id="input-panel" aria-labelledby="input-title">
-  <div class="section-head"><div class="section-title"><span class="step">01</span><h2 id="input-title">요구사항 입력</h2></div><div class="examples"><label for="preset">문의 예시</label><select id="preset">
+  <div class="section-head"><div class="section-title"><span class="step">01</span><h2 id="input-title" tabindex="-1">요구사항 입력</h2></div><div class="examples"><label for="preset">문의 예시</label><select id="preset">
     <option value="standard">기본 ADC</option><option value="multi">외부망 · 내부망</option>
     <option value="tls">TLS 성능</option><option value="conflict">포트 제약</option></select>
     <button id="example" class="subtle" type="button">예시 넣기</button></div></div>
@@ -29,10 +36,11 @@
    <p class="hint" id="input-help">그룹별로 첫 줄에 [외부망], [내부망]처럼 이름을 입력하세요. 고객명과 연락처는 미리 지워 주세요.</p>
    <div class="input-bottom"><label class="check"><input id="include-excluded" type="checkbox"> r12900-DS도 비교 후보에 포함</label><button id="parse" type="button" disabled>요구 수치 추출</button></div>
   </div><aside class="file-panel" aria-label="파일 입력 옵션">
-   <h3>파일에서 가져오기</h3><p class="hint">파일은 브라우저에서 읽습니다. PDF와 엑셀은 외부 라이브러리를 불러옵니다.</p>
+   <h3><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>파일에서 가져오기</h3>
+   <p class="hint">TXT · CSV · XLSX · XLSM · PDF<br>최대 16MB · 스캔 PDF 제외</p>
    <label class="file-label" for="file">파일 선택<input id="file" type="file" accept=".txt,.csv,.xlsx,.xlsm,.pdf"></label>
    <label class="encoding-label" for="encoding">TXT / CSV 인코딩</label><select id="encoding"><option value="utf-8">UTF-8</option><option value="euc-kr">CP949 / EUC-KR</option></select>
-   <p class="hint">TXT · CSV · XLSX · XLSM · PDF<br>최대 16MB · 스캔 PDF 제외<br>파일은 입력란 끝에 추가됩니다.</p>
+   <p class="hint">파일 내용은 입력란 끝에 추가됩니다. 브라우저에서 처리하며 PDF와 엑셀은 외부 라이브러리를 불러옵니다.</p>
   </aside></div><div id="messages" class="messages" role="status" aria-live="polite"></div>
  </section>
  <section id="draft" class="panel" hidden aria-labelledby="draft-title">
@@ -40,7 +48,7 @@
   <p class="section-description">원문과 값·단위를 대조하세요. 단위가 달라진 경우 요구값도 직접 수정하세요.</p><div id="draft-groups"></div>
   <div class="review-actions"><span id="question-count" role="status"></span><button id="compare" type="button" disabled>등록 장비와 비교</button></div>
  </section>
- <section id="results" hidden aria-labelledby="results-title"><div class="section-head"><div class="section-title"><span class="step">03</span><h2 id="results-title" tabindex="-1">수치 비교 결과</h2></div><button id="export" class="subtle" type="button">검토 결과 저장 (JSON)</button></div><div id="result-groups"></div></section>
+ <section id="results" hidden aria-labelledby="results-title"><div class="section-head"><div class="section-title"><span class="step">03</span><h2 id="results-title" tabindex="-1">수치 비교 결과</h2></div><button id="export" class="subtle" type="button">검토 결과 저장 (JSON)</button></div><div id="result-index" role="group" aria-label="그룹별 결과 바로가기" hidden></div><div id="result-groups"></div></section>
  <section class="reference-section" aria-label="참고 자료">
   <div class="reference-intro"><h2>참고 자료</h2></div>
   <div class="reference-details">
@@ -57,5 +65,5 @@
  </section>
  <div class="notice"><p><strong>수치 비교는 후보 선정의 시작입니다.</strong> 최종 제안 전에는 최신 공식 사양과 기능·라이선스·시험조건을 확인하세요.</p></div>
 </main>
-<footer><span class="footer-brand">F5 RFQ · 비공식 사양 비교 도구</span><span><a href="https://raonl.github.io/f5-solutions-pages/">솔루션 가이드 ↗</a>　<a href="https://raonl.github.io/f5-lifecycle-pages/">제품 라이프사이클 ↗</a></span></footer>
+<footer><span class="footer-brand">F5 RFQ · 비공식 사양 비교 도구</span><span><a href="https://raonl.github.io/f5-solutions-pages/">솔루션 허브 ↗</a>　<a href="https://raonl.github.io/f5-lifecycle-pages/">제품 라이프사이클 ↗</a></span></footer>
 </body></html>
