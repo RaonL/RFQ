@@ -53,11 +53,14 @@
   window.createProductFinder=items=>{
     const records=items.map(indexProduct);
     return (query,preferred='',group='')=>{
-      const exact=compact(query),hint=compact(preferred),parts=queryTerms(query);
+      const literal=query.trim().toUpperCase(),exact=compact(query),hint=compact(preferred),parts=queryTerms(query);
       const found=[];
+      const plusTerms=literal.match(/[A-Z0-9]+\+/g)||[];
       for(const record of records){
         const {item,kind,model,code,suffix}=record;
         if(group && item.group!==group)continue;
+        const sku=item.sku.toUpperCase();
+        if(plusTerms.length && !plusTerms.every(v=>sku.includes(v)||item.desc.toUpperCase().includes(v)))continue;
         const full=exact && exact===code;
         const byCode=exact.length>=5 && code.includes(exact);
         let penalty=0;
@@ -71,7 +74,7 @@
           if(missing)continue;
         }
         const preferredModel=hint && model && hint==='R'+model+suffix;
-        const rank=full?-100:byCode&&code.startsWith(exact)?-50:(preferredModel?-20:0)+order.indexOf(kind)*2+penalty;
+        const rank=literal===sku?-200:full?-100:byCode&&code.startsWith(exact)?-50:(preferredModel?-20:0)+order.indexOf(kind)*2+penalty;
         found.push({item,kind,rank,model:+model||0});
       }
       return found.sort((a,b)=>a.rank-b.rank||a.model-b.model||sortKey.compare(a.item.sku,b.item.sku));

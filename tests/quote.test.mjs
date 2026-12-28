@@ -63,3 +63,9 @@ test('match product names ahead of incidental price-list headings',()=>{
  assert.equal(look('ltm').length,1);assert.equal(look('ltm')[0].item.sku,'TEST-OTHER');
  assert.equal(look('dns').length,1);assert.equal(look('ve dns')[0].item.sku,'TEST-DNS');
 });
+test('exact characters take precedence over tokenized SKU matches',()=>{
+ const pairs=['TEST-SFP-R','TEST-SFP+-R','TEST-AA-BC','TEST-A-ABC'];
+ const lookup=searchApi.createProductFinder(pairs.map(sku=>({sku,desc:'test'})));
+ for(const code of pairs)assert.equal(lookup(code.toLowerCase())[0].item.sku,code);
+ assert.equal(lookup('sfp+').length,1);
+});
