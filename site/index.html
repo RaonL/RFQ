@@ -4,19 +4,21 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com https://cdn.jsdelivr.net; connect-src 'self' https://cdn.sheetjs.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><title>F5 RFQ | rSeries 장비 선정</title>
 <meta name="description" content="RFQ 요구 성능과 인터페이스를 F5 rSeries 모델별로 대조하고 충족 여부와 확인할 조건을 살펴보세요.">
-<link rel="stylesheet" href="./styles.css?v=rfq-1228b"><script type="module" src="./app.mjs?v=rfq-1228b"></script></head>
+<link rel="preload" href="./geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./styles.css?v=rfq-hw-1228c"><script type="module" src="./app.mjs?v=rfq-hw-1228c"></script></head>
 <body>
 <a class="skip-link" href="#requirements">요구사항 입력으로 이동</a>
 <header class="site-header">
  <a class="brand" href="#top" aria-label="F5 RFQ 처음으로"><span class="brand-mark" aria-hidden="true"></span>RFQ<span class="brand-sub">rSeries</span></a>
  <nav aria-label="주요 메뉴"><a href="#input-panel">장비 선정</a><a href="#reference-panel">장비 사양</a><a href="#criteria">판정 기준</a></nav>
- <a class="return-hub" href="https://raonl.github.io/f5-solutions-pages/">솔루션 허브 ↗</a>
+ <div class="related-tools"><a href="https://raonl.github.io/f5-lifecycle-pages/" target="_blank" rel="noopener">Lifecycle Tracker ↗</a><a class="return-hub" href="https://raonl.github.io/f5-solutions-pages/" rel="noopener" target="_blank">Solution Hub ↗</a></div>
 </header>
 <main id="top">
  <section class="intro" aria-labelledby="page-title">
   <div>
+   <div class="eyebrow">F5 HARDWARE SELECTOR</div>
    <h1 id="page-title">F5 rSeries 장비 선정</h1>
-   <p class="intro-description">요구규격을 붙여넣거나 파일을 올려 모델별 성능과 포트 구성을 비교하세요.</p>
+   <p class="intro-description">요구규격을 입력하고 장비 사진과 함께 성능, 포트 구성, 선정 근거를 확인하세요.</p>
    <p id="catalogue-status" role="status">장비 데이터를 불러오는 중…</p>
   </div>
   <div class="progress" id="progress" role="group" aria-label="장비 선정 단계">
@@ -63,7 +65,11 @@
    </details>
   </div>
  </section>
+ <dialog id="device-view" aria-labelledby="device-title">
+  <header><div><span id="device-context"></span><h2 id="device-title"></h2></div><button type="button" id="device-close" class="subtle" autofocus aria-label="장비 사진 닫기">닫기 <span aria-hidden="true">×</span></button></header>
+  <div id="device-body"></div>
+ </dialog>
  <div class="notice"><p><strong>수치 비교는 후보 선정의 시작입니다.</strong> 최종 제안 전에는 최신 공식 사양과 기능·라이선스·시험조건을 확인하세요.</p></div>
 </main>
-<footer><span class="footer-brand">F5 RFQ · 비공식 사양 비교 도구</span><span><a href="https://raonl.github.io/f5-solutions-pages/">솔루션 허브 ↗</a>　<a href="https://raonl.github.io/f5-lifecycle-pages/">제품 라이프사이클 ↗</a></span></footer>
+<footer><span class="footer-brand">F5 RFQ · 비공식 사양 비교 도구</span><span><a href="https://raonl.github.io/f5-solutions-pages/">솔루션 허브 ↗</a>　<a href="https://raonl.github.io/f5-lifecycle-pages/">제품 라이프사이클 ↗</a>　<a href="./credits.txt" target="_blank" rel="noopener">이미지·글꼴 출처</a></span></footer>
 </body></html>

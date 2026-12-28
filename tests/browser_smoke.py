@@ -38,9 +38,21 @@ with sync_playwright() as p:
    page.evaluate('async()=>{'+src+'}')
    page.wait_for_function("!document.getElementById('parse').disabled")
   offline_load()
+  # Check the selected local asset and alt text without making image requests from about:blank.
+  def check_photo(container, model, family):
+   image=container.locator('img.device-image')
+   assert image.get_attribute('src')=='./platforms/'+family+'.png'
+   assert model in image.get_attribute('alt')
+  photo=page.locator('#results .result-card button.device-photo')
   page.click('#example');page.click('#parse');assert page.locator('#draft-count').inner_text()=='1개 그룹 · 수치 8개 · 별도 검토 0개';checks.append('example: 8 requirements')
   assert page.locator('#compare').is_enabled();page.click('#compare')
   assert page.locator('#results .candidate-name').inner_text()=='F5 r2600';checks.append('minimum tier candidate with human review')
+  check_photo(photo,'r2600','r2000')
+  dialog=page.locator('dialog#device-view')
+  photo.click();dialog.wait_for(state='visible')
+  check_photo(dialog,'r2600','r2000')
+  page.keyboard.press('Escape');dialog.wait_for(state='hidden')
+  checks.append('candidate photo opens the matching device and Escape closes the viewer')
   page.screenshot(path=str(ART/'ui-desktop.png'),full_page=True)
   page.locator('#draft input[type=number]').first.fill('1000');assert page.locator('#results').is_hidden();assert page.locator('#compare').is_enabled();checks.append('editing extraction invalidates previous result')
   page.fill('#requirements','L4 Throughput 20Gbps 이상 L7 Throughput 40Gbps 이상');page.click('#parse');page.click('#compare')
@@ -51,6 +63,8 @@ with sync_playwright() as p:
   page.fill('#requirements','');page.set_input_files('#file',{'name':'rfq.csv','mimeType':'text/csv','buffer':'항목,요구규격,제품사양\nStorage,1TB 이상,480GB'.encode()});page.wait_for_function("document.getElementById('requirements').value.includes('Storage 1TB')");assert '480GB' not in page.locator('#requirements').input_value();page.click('#parse');assert page.locator('#draft input[type=number]').first.input_value()=='1000';checks.append('real CSV upload selects requirement not offered value')
   page.fill('#requirements','');page.select_option('#encoding','euc-kr');page.set_input_files('#file',{'name':'korean.txt','mimeType':'text/plain','buffer':'동시 커넥션 2,400만 CC 이상'.encode('cp949')});page.wait_for_function("document.getElementById('requirements').value.includes('2,400만')");page.click('#parse');assert page.locator('#draft input[type=number]').first.input_value()=='24000000';checks.append('real CP949 upload')
   page.fill('#requirements','로그서버(WAF)\nStorage 20TB 이상');page.click('#parse');page.click('#compare');assert 'rSeries ADC 후보 추천에서 제외' in page.locator('#results').inner_text();checks.append('log server not recommended as ADC')
+  assert page.locator('#results .result-card img.device-image').count()==0
+  checks.append('log server exclusions have no ADC photo')
   page.click('#example');page.click('#parse');page.click('#compare')
   with page.expect_download() as download:page.click('#export')
   assert download.value.suggested_filename=='rfq-review.json';data=json.loads(Path(download.value.path()).read_text());assert data['format']=='f5-rfq-review-v2';checks.append('local JSON export')
@@ -95,6 +109,19 @@ with sync_playwright() as p:
   editor.get_by_role('button',name='수정하고 다시 비교').click()
   assert 'F5 r2800 → F5 r2600' in outcome.inner_text() and '수치상 충족' in outcome.inner_text()
   checks.append('lowering a failed requirement from the candidate comparison restores r2600')
+  check_photo(photo,'r2600','r2000')
+  editor=rows.locator('.inline-editor')
+  editor.locator('summary').click();editor.get_by_label('요구값 (Gbps)').fill('90')
+  editor.get_by_role('button',name='수정하고 다시 비교').click()
+  assert card.locator('.candidate-name').inner_text()=='F5 r5600'
+  check_photo(photo,'r5600','r5000')
+  checks.append('changing 20 to 90 Gbps refreshes the mobile model and photo together')
+  page.fill('#requirements','');page.select_option('#preset','conflict')
+  page.click('#example');page.click('#parse');page.click('#compare')
+  assert card.locator('.candidate-name').inner_text()=='F5 r2600'
+  assert '비교용' in card.locator('.device-badge').inner_text()
+  check_photo(photo,'r2600','r2000')
+  checks.append('port conflict shows a comparison-only r2600 with its photo')
   page.fill('#requirements','[외부망]\nL4 Throughput 20Gbps 이상\n\n[내부망]\nL4 Throughput 1000Gbps 이상')
   active=page.locator('#progress [aria-current=step]')
   assert active.get_attribute('aria-controls')=='input-panel'
@@ -115,6 +142,52 @@ with sync_playwright() as p:
   assert active.get_attribute('aria-controls')=='draft' and page.locator('#progress [aria-controls=results]').is_disabled()
   checks.append('editing updates the group overview and invalidates stale navigation')
   assert not errors,errors;assert not [r for r in requests if r[0]!='GET'],requests;assert not [r for r in requests if not r[1].startswith('http://127.0.0.1:8765')],requests;checks.append('offline DOM harness: no page errors')
+  # Also exercise the deployable files at the project subpath. Every request is fulfilled
+  # from the build directory or rejected, with no network or development server required.
+  from urllib.parse import urlsplit
+  dist=ROOT/'dist'
+  app=browser.new_page(viewport={'width':1366,'height':820})
+  app.on('pageerror',lambda e: errors.append(str(e)))
+  def asset(route):
+   url=urlsplit(route.request.url)
+   if url.netloc!='127.0.0.1:8765' or not url.path.startswith('/RFQ/'):
+    route.abort();return
+   path=(dist/(url.path[5:] or 'index.html')).resolve()
+   if not path.is_relative_to(dist) or not path.is_file():
+    route.abort();return
+   route.fulfill(path=path,**({'content_type':'text/javascript'} if path.suffix=='.mjs' else {}))
+  app.route('**/*',asset)
+  app.goto('http://127.0.0.1:8765/RFQ/')
+  app.set_default_timeout(5000)
+  app.check('#include-excluded')
+  targets=[('r2600',7000),('r2800',15000),('r4600',30000),('r4800',45000),
+           ('r5600',60000),('r5800',80000),('r5900',100000),('r10600',115000),('r10800',150000),
+           ('r10900',200000),('r12600-DS',270000),('r12800-DS',335000),('r12900-DS',400000)]
+  app.fill('#requirements','\n\n'.join(f'[{model}]\nSSL TPS (RSA 2048bit) {value} 이상' for model,value in targets))
+  app.click('#parse');app.click('#compare')
+  cards=app.locator('.result-card')
+  assert cards.count()==len(targets)
+  for i,(model,value) in enumerate(targets):
+   result=cards.nth(i)
+   assert result.locator('.candidate-name').inner_text()=='F5 '+model
+   img=result.locator('.device-photo img')
+   assert img.get_attribute('src')=='./platforms/'+model.split('-')[0][:-3]+'000.png'
+   assert img.evaluate('async img=>{await img.decode();return img.naturalWidth>1000}')
+  checks.append('13 production model results show the correct full-resolution chassis at /RFQ/')
+  for width in [1366,1024,768,390,320]:
+   app.set_viewport_size({'width':width,'height':820})
+   assert app.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   assert cards.first.locator('.device-photo img').evaluate('img=>img.width>220')
+  for i in [0,2,4,7,10]:
+   cards.nth(i).locator('button.device-photo').click()
+   assert app.locator('#device-view .device-image').evaluate('async img=>{await img.decode();return img.naturalWidth>1000}')
+   app.locator('#device-view summary').click()
+   port_diagram=app.locator('#device-view .port-map img')
+   port_diagram.wait_for(state='visible')
+   assert port_diagram.evaluate('async img=>{await img.decode();return img.naturalWidth>1000}')
+   app.click('#device-close')
+  assert not errors,errors
+  checks.append('five viewport widths, all series viewers and five port guides')
   browser.close()
-(ART/'browser-results.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'scope':'Offline DOM harness with fixture data, fetch replaced for local data only; network navigation prohibited; CSP/ESM/CDN/PDF/XLSX not exercised'},ensure_ascii=False,indent=2))
+(ART/'browser-results.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'scope':'Offline fixture harness and production build at /RFQ/ using local request interception. External CDN, PDF and XLSX not exercised.'},ensure_ascii=False,indent=2))
 print(json.dumps({'passed':len(checks),'checks':checks},ensure_ascii=False,indent=2))
