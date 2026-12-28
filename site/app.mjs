@@ -308,7 +308,7 @@ function createCheckFilters(card,evaluation,checks){
  let active=null;
  function select(button){
   active=button;
-  for(const item of stats.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===active));
+  for(const item of stats.children)item.setAttribute('aria-pressed',String(item===active));
   for(const row of rows)row.hidden=Boolean(active)&&!row.classList.contains(active.dataset.status);
   card.classList.toggle('filtered',Boolean(active));
   reset.hidden=!active;
@@ -333,13 +333,101 @@ function createCheckFilters(card,evaluation,checks){
  });
  return {stats,heading};
 }
+// Photos follow the chassis, while all displayed values come from the selected model.
+const chassis=new Map([
+ ['R2000','r2000'],['R4000','r4000'],['R5000','r5000'],
+ ['R10000','r10000'],['R12000','r12000-DS']
+]);
+function modelPhoto(model,lazy=false){
+ const family=chassis.get(model.series);
+ if(!family)return null;
+ const image=el('img',undefined,'device-image');
+ if(lazy)image.loading='lazy';
+ image.alt=model.model+' · '+family+' 시리즈 전면';
+ image.src='./platforms/'+model.series.toLowerCase()+'.png';
+ image.decoding='async';
+ image.addEventListener('error',()=>{
+  if(!image.isConnected||!image.currentSrc)return;
+  image.replaceWith(el('span','장비 사진을 불러올 수 없습니다.','hint'));
+ },{once:true});
+ return image;
+}
+function hardwareLink(model){
+ const link=el('a','장비 상세 사양 ↗','hardware-link');
+ link.href='https://raonl.github.io/f5-solutions-pages/#hardware/'+encodeURIComponent(model.model.replace(/^F5 /,''));
+ link.target='_blank';link.rel='noopener noreferrer';return link;
+}
+function specStrip(model){
+ const strip=el('dl',undefined,'quick-specs');
+ for(const [label,key,unit] of [['L4 처리량','l4_gbps','Gbps'],['L7 처리량','l7_gbps','Gbps'],['SSL · RSA 2K','ssl_tps','TPS']]){
+  const cell=el('div');cell.append(el('dt',label),el('dd',formatNumber(model.metrics[key],unit)));strip.append(cell);
+ }
+ return strip;
+}
+function portSummary(model){
+ const p=el('p',undefined,'device-ports');
+ p.append(el('strong','포트 구성'),el('span',(model.rawSpecs['인터페이스']||'등록 자료 없음').replace(/(\d+)x /g,'$1 × ').replaceAll(', ','  ·  ')));
+ return p;
+}
+const viewer=$('device-view');
+$('device-close').addEventListener('click',()=>viewer.close());
+viewer.addEventListener('click',e=>{
+ if(e.target!==viewer)return;
+ const r=viewer.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)viewer.close();
+});
+function showDevice(model,context){
+ const body=$('device-body'),family=chassis.get(model.series);
+ $('device-title').textContent=model.model;
+ $('device-context').textContent=context+'  ·  '+family+' 시리즈';
+ const stage=el('div',undefined,'device-stage'),image=modelPhoto(model);
+ const bar=el('div',undefined,'device-toolbar');
+ const full=el('button','전면 확대','subtle');full.type='button';full.setAttribute('aria-pressed','false');
+ full.addEventListener('click',()=>{
+  const zoom=stage.classList.toggle('zoom');
+  full.setAttribute('aria-pressed',String(zoom));full.textContent=zoom?'화면에 맞추기':'전면 확대';
+  stage.scrollLeft=0;stage.focus({preventScroll:true});
+ });
+ stage.tabIndex=0;stage.setAttribute('role','region');stage.setAttribute('aria-label',model.model+' 전면 사진');
+ bar.append(full,hardwareLink(model));stage.append(image);
+ body.replaceChildren(bar,stage,portSummary(model),specStrip(model));
+ if(model.series!=='R12000'){
+  const ports=el('details',undefined,'port-map'),map=el('img');
+  map.alt=family+' 포트 및 전면 구성 안내';
+  map.addEventListener('error',()=>map.replaceWith(el('p','포트 안내도를 불러올 수 없습니다.','hint')),{once:true});
+  ports.append(el('summary','전면 포트 위치와 명칭 보기'),map);
+  ports.addEventListener('toggle',()=>{
+   if(ports.open&&!map.hasAttribute('src'))map.src='./platforms/'+model.series.toLowerCase()+'-front-view.png';
+  });body.append(ports);
+ }
+ const source=el('a','F5 rSeries Appliances ↗');
+ source.href='https://clouddocs.f5.com/training/community/rseries-training/html/rseries_appliances.html';
+ source.rel='noopener noreferrer';source.target='_blank';
+ const note=el('p',undefined,'hint');note.append('같은 시리즈는 전면 이미지를 공유합니다. ',source);
+ body.append(note);viewer.showModal();viewer.scrollTop=0;
+}
+function deviceButton(model,context,compact=false){
+ const button=el('button',undefined,compact?'model-thumb subtle':'device-photo subtle');
+ button.type='button';
+ const image=modelPhoto(model,compact||context==='장비 사양');
+ if(!image)return el('span',model.model);
+ button.append(image);
+ button.setAttribute('aria-label',model.model+' 장비 사진과 포트 구성 보기');
+ button.setAttribute('aria-haspopup','dialog');
+ if(compact)button.append(el('span',model.model));
+ else{
+  const caption=el('span',undefined,'photo-caption');
+  caption.append(el('span',chassis.get(model.series)+' 시리즈 전면'),el('span','크게 보기','enlarge'));
+  button.append(caption);
+ }
+ button.addEventListener('click',()=>showDevice(model,context));
+ return button;
+}
 function renderCatalogue(){
  const models=normalizeCatalogue(state.reference,true).models,picker=$('model-picker');picker.replaceChildren();
  for(const m of models){const o=el('option',m.model);o.value=m.model;picker.append(o);}
  const show=()=>{const m=models.find(m=>m.model===picker.value),host=$('model-details');host.replaceChildren();if(!m)return;
-  let family=/r[24]\d{3}/i.exec(m.model)?.[0][1];
-  const file=family?`r${family}000-front-view.png`:/r5\d{3}/i.test(m.model)?'r5000-front-view.png':/r10\d{3}/i.test(m.model)?'r10000-front-view.png':null;
-  if(file&&!state.reference.fixture){const img=el('img');img.src='./platforms/'+file;img.alt=m.model+' 계열 전면 참고 이미지';img.className='platform-image';img.addEventListener('error',()=>img.remove());host.append(img);}
+  host.append(deviceButton(m,'장비 사양'));
   const specs={...m.rawSpecs};
   for(const [key,label,unit] of [['l4_rps','L4 HTTP RPS','RPS'],['ecdsa_tps','ECDHE-ECDSA P-256','TPS'],['ssl_gbps','SSL Bulk','Gbps'],['cpu_cores','물리 CPU 코어','Core']]){
    if(m.metrics[key]!=null)specs[label]=formatNumber(m.metrics[key],unit);
@@ -397,23 +485,33 @@ function renderGroupResult(group,evaluations,update=null){
   const best=evaluations[0];if(!best){card.append(el('p','비교 가능한 등록 모델이 없습니다.'));return card;}
   if(!best.checks.length){if(update)card.append(inlineOutcome(best,update));card.append(el('p','비교할 수치 요구조건이 없습니다.','summary'));const review=renderReview(best.reviewRequirements);if(review)card.append(review);return card;}
   const difference=candidateDifference(group,evaluations);
-  const gslbList=renderGslbCandidates(evaluations);if(gslbList&&!difference)card.append(gslbList);
-  const overview=el('div',undefined,'candidate-overview'),intro=el('div');
-  const pending=best.checks.filter(c=>c.conditionPending&&c.status!=='unknown');
+  const gslbList=renderGslbCandidates(evaluations);
+  const overview=el('div',undefined,'candidate-overview'),intro=el('div',undefined,'device-summary');
+  const pending=best.checks.some(c=>c.conditionPending);
   const eligible=evaluations.filter(e=>e.numericCandidate);
   const verdict=summaryVerdict(best);
   overview.classList.add(verdict.tone);
-  const caption=best.numericCandidate?verdict.label:verdict.label+' · 비교용 모델';
-  intro.append(el('p',caption,'summary'),el('p',best.model.model,'candidate-name'));
-  if(group.quantity)intro.append(el('p','요청 수량 '+group.quantity+' · 1대 기준으로 비교','hint'));
-  if(best.numericCandidate)intro.append(el('p',eligible.length===1?'수치상 후보 1개':eligible.length+'개 후보 중 등록 등급이 가장 낮은 모델입니다.','hint'));
-  overview.append(intro);
+  const role=!best.numericCandidate?'비교용 모델':verdict.tone==='pass'?'수치상 후보':'조건부 후보';
+  const title=el('div',undefined,'device-heading');
+  title.append(el('p',best.model.model,'candidate-name'),el('span',role,'device-badge'));
+  intro.append(title,deviceButton(best.model,role),specStrip(best.model),portSummary(best.model));
+  const finding=el('div',undefined,'result-finding');
+  finding.append(el('p',verdict.label,'summary'));
+  if(group.quantity)finding.append(el('p','요청 수량 '+group.quantity+' · 1대 기준으로 비교','hint'));
   const checks=renderChecks(best,group);
   checks.id='result-checks-'+state.groups.indexOf(group);
   const {stats,heading}=createCheckFilters(card,best,checks);
-  stats.append(el('p','건수를 누르면 해당 판정만 볼 수 있습니다.','filter-hint'));
-  overview.append(stats);card.append(overview);
-  if(best.checks.some(c=>c.key==='physical_ports'))card.append(el('p','포트별 수량 외에 모든 포트를 함께 쓸 수 있는지도 한 항목으로 검사했습니다.','hint'));
+  finding.append(stats);
+  const note=el('div',undefined,'result-actions');
+  note.append(el('p','건수를 눌러 해당 항목만 보기','filter-hint'),hardwareLink(best.model));
+  finding.append(note);
+  const message=best.numericCandidate?
+   (eligible.length===1?'수치상 후보는 1개입니다.':eligible.length+'개 후보 중 등록 등급이 가장 낮은 모델입니다.')+
+   (pending?' 시험 기준과 동시 사용 조건을 확인하세요.':' 기능과 시험 조건은 별도로 확인하세요.'):
+   '전체 수치 조건을 확인한 모델이 없습니다. 표시한 장비는 요구값과 비교하기 위한 모델입니다.';
+  finding.append(el('p',message,'result-note'));
+  if(best.checks.some(c=>c.key==='physical_ports'))finding.append(el('p','포트 수량과 동시 사용 가능 여부를 나누어 판정했습니다.','hint'));
+  overview.append(intro,finding);card.append(overview);
   const issues=best.checks.filter(c=>c.status!=='pass'||c.conditionPending);
   if(issues.length||best.reviewRequirements.length){
     const summary=el('section',undefined,'review-flags');
@@ -425,11 +523,9 @@ function renderGroupResult(group,evaluations,update=null){
     summary.append(list);card.append(summary);
   }
   if(difference)card.append(difference);
-  if(gslbList&&difference)card.append(gslbList);
-  card.append(el('p',best.numericCandidate&&pending.length?'등록값 범위에 들지만 시험 기준이나 동시 사용 조건을 확인해야 합니다.':best.numericCandidate?`수치 ${best.checks.length}개를 모두 충족합니다. 기능 지원·시험조건은 아래에서 별도로 확인하세요.`:'전체 수치 조건을 확인한 모델이 없습니다. 아래 요구값과 등록값을 확인하세요.','result-note'));
-  
+  if(gslbList)card.append(gslbList);
   if(update){
-   const previousFilter=[...stats.querySelectorAll('button')].find(button=>button.dataset.status===update.filter);
+   const previousFilter=[...stats.children].find(button=>button.dataset.status===update.filter);
    if(previousFilter&&!previousFilter.disabled)previousFilter.click();
    card.append(inlineOutcome(best,update));
   }
@@ -437,7 +533,9 @@ function renderGroupResult(group,evaluations,update=null){
   const review=renderReview(best.reviewRequirements);if(review)card.append(review);
   const allModels=el('details',undefined,'model-comparison');allModels.append(el('summary',`전체 모델 ${evaluations.length}개 비교`));
   const table=el('table'),head=el('tr');for(const title of ['모델','구분','수치상 충족','미충족','수치 확인'])head.append(el('th',title));table.append(head);
-  for(const e of evaluations){const tr=el('tr');tr.append(el('td',e.model.model),el('td',e.numericCandidate?(e.checks.some(c=>c.conditionPending)?'조건부 후보':'수치상 후보'):e.failed?'미충족':'추가 검토'),el('td',String(e.passed)),el('td',String(e.failed)),el('td',String(e.unknown)));table.append(tr);}
+  for(const e of evaluations){const tr=el('tr');const device=el('td');
+   device.append(deviceButton(e.model,e.numericCandidate?'수치상 후보':'비교용 모델',true));
+   tr.append(device,el('td',e.numericCandidate?(e.checks.some(c=>c.conditionPending)?'조건부 후보':'수치상 후보'):e.failed?'미충족':'추가 검토'),el('td',String(e.passed)),el('td',String(e.failed)),el('td',String(e.unknown)));table.append(tr);}
   const scroll=el('div',undefined,'scroll');scroll.append(table);allModels.append(scroll);
   for(const e of evaluations.slice(1)){
    const d=el('details');d.append(el('summary',e.model.model+' · 항목별 비교'));
@@ -475,6 +573,10 @@ function renderResultIndex(){
    const title=cards[i].querySelector('h3');
    title.tabIndex=-1;title.focus({preventScroll:true});cards[i].scrollIntoView({block:'start'});
   });
+  if(best?.numericCandidate){
+   const preview=modelPhoto(best.model,true);
+   if(preview){preview.alt='';button.append(preview);}
+  }
   index.append(button);
  });
 }
