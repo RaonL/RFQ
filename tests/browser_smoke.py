@@ -291,11 +291,24 @@ with sync_playwright() as p:
    book.writestr('xl/styles.xml','<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cellXfs><xf numFmtId="0"/></cellXfs></styleSheet>')
    book.writestr('xl/worksheets/sheet1.xml',sheet([['Demo Price List'],['Effective January 1, 2026'],['USD']]+demo))
    book.writestr('xl/worksheets/sheet2.xml',sheet([headers]+[[sku,desc,price,'USD',None,cat]+[None]*8+['Devices','Demo'] for desc,sku,price,cat in demo]))
+  # Loading a price list after SKU selection fills only missing prices across plans.
+  app.click('#clone')
+  app.fill('input.list[data-row="0"]','')
+  app.fill('input.qty[data-row="0"]','2')
+  app.fill('input.dc[data-row="0"]','10')
+  expect(app.locator('#linkPrices')).to_be_visible()
+  app.click('#tabs button[data-plan="0"]')
   app.set_input_files('#file',{'name':'sample-catalog.xlsx','mimeType':'application/octet-stream','buffer':buf.getvalue()})
   expect(app.locator('#heading')).to_have_text('현재 구성안 정가 대조')
   assert app.inner_text('#heroPrice')=='1,300,000원'
   app.click('#buttons button.primary')
   expect(app.locator('#heroPrice')).to_have_text('2,600,000원')
+  app.click('#tabs button[data-plan="1"]')
+  expect(app.locator('input.list[data-row="0"]')).to_have_value('2000')
+  expect(app.locator('input.dc[data-row="0"]')).to_have_value('10')
+  expect(app.locator('input.qty[data-row="0"]')).to_have_value('2')
+  expect(app.locator('#heroPrice')).to_have_text('5,200,000원')
+  app.click('#tabs button[data-plan="0"]')
   app.fill('#quick','TEST-OPT')
   expect(app.locator('#quickList [role=option]')).to_have_count(1)
   expect(app.locator('#quickList')).to_contain_text('가격 확인 필요')
@@ -308,6 +321,24 @@ with sync_playwright() as p:
   assert app.input_value('.list[data-row="1"]')=='' and app.is_disabled('#customer')
   assert not errors,errors
   checks.append('price list cross-check, opt-in refresh, SKU search and pending prices')
+  # The other source is a local exported HTML. Its scripts and other settings
+  # must never execute or be applied while extracting the catalogue.
+  app.fill('input.sku[data-row="1"]','test-r9999-b')
+  app.press('input.sku[data-row="1"]','Tab')
+  expect(app.locator('input.list[data-row="1"]')).to_have_value('2000')
+  app.fill('input.sku[data-row="1"]','sample-addon')
+  app.fill('input.dc[data-row="1"]','10')
+  data={'effective':'2026-01-01','fx':999,'catalog':[{'sku':'SAMPLE-ADDON','desc':'Accessory','list':100,'rate':None,'category':'Test','sub':'Sample','group':'Test'}]}
+  html='<script>window.bad=true</script><script type="application/json" id="seed">'+json.dumps(data)+'</script>'
+  app.set_input_files('#file',{'name':'sample.html','mimeType':'text/html','buffer':html.encode()})
+  expect(app.locator('input.list[data-row="1"]')).to_have_value('100')
+  assert app.input_value('#fx')=='1300' and app.input_value('input.dc[data-row="1"]')=='10'
+  assert app.evaluate('window.bad') is None
+  app.fill('#margin','')
+  expect(app.locator('#metrics')).to_contain_text('$1,890.00')
+  assert app.is_disabled('#customer')
+  assert not errors,errors
+  checks.append('exact SKU autofill before and after local XLSX or HTML import, preserves quantities and discounts')
   browser.close()
 (ART/'browser-results.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'scope':'Offline fixture harness and production build at /RFQ/ using local request interception. External CDN, PDF and XLSX not exercised.'},ensure_ascii=False,indent=2))
 print(json.dumps({'passed':len(checks),'checks':checks},ensure_ascii=False,indent=2))
